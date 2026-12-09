@@ -19,7 +19,7 @@ npm run dev
 
 Then open the address it prints (usually http://localhost:5173).
 
-To look at every character sprite and portrait up close, open http://localhost:5173/tools/gallery.html while the dev server runs.
+To look at the characters up close while the dev server runs: http://localhost:5173/tools/puppets.html (every pose and facing) and http://localhost:5173/tools/gallery.html (portraits).
 
 ## Controls (so far)
 

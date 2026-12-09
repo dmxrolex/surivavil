@@ -135,7 +135,7 @@ export class StoryScene extends Phaser.Scene {
     const torin = this.w(this.add.sprite(404, 152, 'torin', '0').setOrigin(0.5, 1).setDepth(152));
     torin.play('torin-mine');
     torin.on('animationupdate', (_a: unknown, frame: Phaser.Animations.AnimationFrame) => {
-      if (frame.textureFrame === '1') this.chips(404, 112);
+      if (frame.textureFrame === '1') this.chips(404, 106);
     });
     this.cast = { Torin: torin, Obren: obren, Leoric: leoric };
 

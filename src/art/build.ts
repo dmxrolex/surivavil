@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { registerAnim, registerFrames } from './pixel';
-import { LOOKS, drawCharacter } from './characters';
+import { CAST, SHEETS, drawPuppet } from './cast';
 import * as props from './props';
 import { logo, logoSprout } from './logo';
 import { buildMine } from './mine';
@@ -22,24 +22,8 @@ export function buildLoadingAssets(scene: Phaser.Scene): void {
 /** Everything else, split into steps so the loading bar can move between them. */
 export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
   ['Drawing the survivors', (scene) => {
-    const t = LOOKS.torin, o = LOOKS.obren, l = LOOKS.leoric;
-    registerFrames(scene, 'torin', [
-      drawCharacter(t, { facing: 'up', pick: 'up' }),
-      drawCharacter(t, { facing: 'up', pick: 'down' }),
-      drawCharacter(t, { facing: 'up' }),
-      drawCharacter(t, { facing: 'down' }),
-    ]);
-    registerFrames(scene, 'obren', [
-      drawCharacter(o, { facing: 'down', carry: true }),
-      drawCharacter(o, { facing: 'down', carry: true, glint: true }),
-      drawCharacter(o, { facing: 'down', carry: true, blink: true }),
-      drawCharacter(o, { facing: 'down' }),
-    ]);
-    registerFrames(scene, 'leoric', [
-      drawCharacter(l, { facing: 'down', hammer: 'up' }),
-      drawCharacter(l, { facing: 'down', hammer: 'down' }),
-      drawCharacter(l, { facing: 'down', hammer: 'down', blink: true }),
-    ]);
+    for (const [name, shots] of Object.entries(SHEETS))
+      registerFrames(scene, name, shots.map((shot) => drawPuppet(CAST[name as keyof typeof CAST], shot)));
     if (scene.anims.exists('torin-mine')) scene.anims.remove('torin-mine');
     scene.anims.create({
       key: 'torin-mine', repeat: -1,
