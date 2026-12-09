@@ -1,15 +1,41 @@
 /**
- * Sound hooks. Scenes call `ambient()` and `sfx()` by name; for now the sounds
- * are made on the fly with Web Audio (filtered noise and soft tones) so the
- * game has a bed of sound before any recorded audio exists. Swapping in real
- * files later only touches this module.
+ * All game sound goes through here. Scenes ask for sounds by meaning
+ * ("a step on wood", "Obren sighs"), never by file, so recordings can be
+ * swapped without touching the story.
+ *
+ * Recorded effects live in public/sfx (public-domain recordings, built by
+ * tools/build_sfx.py). Talking is a soft, pitched babble made on the fly,
+ * different for each person, so lines feel spoken without voice acting.
  */
+import type { Speaker } from '../story/StoryBase';
+
 export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin';
-export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud';
+export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'page' | 'pickup' | 'pot'
+  | 'letter-open' | 'letter-close' | 'objective';
+export type Surface = 'dirt' | 'wood' | 'stone';
+export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath';
+
+const FILES = [
+  'step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4',
+  'step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4', 'ladder-1', 'ladder-2', 'ladder-3', 'ladder-4',
+  'pick-1', 'pick-2', 'pick-3', 'rumble', 'crack', 'hm-low', 'hm-think', 'hm-high', 'sigh', 'breath', 'gasp', 'laugh',
+  'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire',
+] as const;
+type File = (typeof FILES)[number];
+
+/** Each person's voice: babble pitch, and how their recorded reactions are pitched. */
+const VOICES: Record<Speaker, { base: number; rate: number; hm: File }> = {
+  Torin: { base: 196, rate: 1.0, hm: 'hm-think' },
+  Obren: { base: 147, rate: 0.88, hm: 'hm-low' },
+  Leoric: { base: 233, rate: 1.06, hm: 'hm-high' },
+};
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+const buffers = new Map<string, AudioBuffer>();
+let loading: Promise<void> | null = null;
 let current: { kind: Ambient; stop: () => void } | null = null;
+let wanted: Ambient = 'none';
 let muted = false;
 
 function audio(): AudioContext | null {
@@ -19,107 +45,201 @@ function audio(): AudioContext | null {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = 0.5;
+    master.gain.value = 0.8;
     master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
 }
 
-function noiseBuffer(a: AudioContext, seconds: number, brown: boolean): AudioBuffer {
-  const buf = a.createBuffer(1, a.sampleRate * seconds, a.sampleRate);
-  const d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < d.length; i++) {
-    const w = Math.random() * 2 - 1;
-    if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
-  }
-  return buf;
+/** Fetches and decodes every sound once. Safe to call many times. */
+export function loadSounds(): Promise<void> {
+  if (loading) return loading;
+  const a = audio();
+  if (!a) return Promise.resolve();
+  loading = Promise.all(FILES.map(async (name) => {
+    try {
+      const res = await fetch(`sfx/${name}.mp3`);
+      const data = await res.arrayBuffer();
+      buffers.set(name, await a.decodeAudioData(data));
+    } catch { /* a missing sound is not worth stopping the game for */ }
+  })).then(() => {
+    // An ambience asked for before the files arrived starts now.
+    const w = wanted;
+    wanted = 'none';
+    if (w !== 'none') { current = null; ambient(w); }
+  });
+  return loading;
 }
 
-/** Starts a looping background bed, crossfading from the last one. */
+// Browsers only allow sound after the player touches a key or the screen.
+const unlock = () => { void loadSounds(); };
+window.addEventListener('pointerdown', unlock, { once: true });
+window.addEventListener('keydown', unlock, { once: true });
+
+function play(name: File, opts: { vol?: number; rate?: number; delay?: number; pan?: number } = {}): void {
+  const a = audio();
+  const buf = buffers.get(name);
+  if (!a || !master || !buf) return;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = opts.rate ?? 1;
+  const g = a.createGain();
+  g.gain.value = opts.vol ?? 1;
+  let node: AudioNode = src.connect(g);
+  if (opts.pan && a.createStereoPanner) {
+    const p = a.createStereoPanner();
+    p.pan.value = opts.pan;
+    node = node.connect(p);
+  }
+  node.connect(master);
+  src.start(a.currentTime + (opts.delay ?? 0));
+}
+
+const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)];
+const vary = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;
+
+// ---------------------------------------------------------------- beds
+
+const BEDS: Record<Exclude<Ambient, 'none'>, [File, number][]> = {
+  mine: [['amb-cave', 0.35]],
+  tunnel: [['amb-cave', 0.7]],
+  wind: [['amb-wind', 0.55], ['amb-fire', 0.25]],
+  ruin: [['amb-wind', 0.3], ['amb-fire', 0.45]],
+};
+
+/** Starts a looping background bed, fading out the last one. */
 export function ambient(kind: Ambient): void {
   if (current?.kind === kind) return;
   current?.stop();
   current = null;
+  wanted = kind;
   const a = audio();
   if (!a || !master || kind === 'none') return;
-  const src = a.createBufferSource();
-  src.buffer = noiseBuffer(a, 4, true);
-  src.loop = true;
-  const filter = a.createBiquadFilter();
-  const gain = a.createGain();
-  const settings: Record<Exclude<Ambient, 'none'>, [BiquadFilterType, number, number]> = {
-    mine: ['lowpass', 320, 0.22],
-    tunnel: ['lowpass', 180, 0.3],
-    wind: ['bandpass', 520, 0.16],
-    ruin: ['bandpass', 380, 0.12],
-  };
-  const [type, freq, vol] = settings[kind];
-  filter.type = type;
-  filter.frequency.value = freq;
-  // Wind breathes: a slow wobble on the filter.
-  const lfo = a.createOscillator();
-  const lfoGain = a.createGain();
-  lfo.frequency.value = kind === 'wind' || kind === 'ruin' ? 0.13 : 0.05;
-  lfoGain.gain.value = freq * 0.35;
-  lfo.connect(lfoGain).connect(filter.frequency);
-  src.connect(filter).connect(gain).connect(master);
-  gain.gain.setValueAtTime(0, a.currentTime);
-  gain.gain.linearRampToValueAtTime(vol, a.currentTime + 2);
-  src.start();
-  lfo.start();
+  const layers = BEDS[kind].filter(([f]) => buffers.has(f));
+  if (!layers.length) return; // not loaded yet; loadSounds() starts it later
+  const nodes = layers.map(([file, vol]) => {
+    const src = a.createBufferSource();
+    src.buffer = buffers.get(file)!;
+    src.loop = true;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, a.currentTime);
+    g.gain.linearRampToValueAtTime(vol, a.currentTime + 2.5);
+    src.connect(g).connect(master!);
+    // Start somewhere in the loop so two beds of the same file never line up.
+    src.start(0, Math.random() * buffers.get(file)!.duration);
+    return { src, g };
+  });
   current = {
     kind,
     stop: () => {
       const t = a.currentTime;
-      gain.gain.cancelScheduledValues(t);
-      gain.gain.setValueAtTime(gain.gain.value, t);
-      gain.gain.linearRampToValueAtTime(0, t + 1.5);
-      src.stop(t + 1.6);
-      lfo.stop(t + 1.6);
+      for (const { src, g } of nodes) {
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(0, t + 1.8);
+        src.stop(t + 2);
+      }
     },
   };
 }
 
-/** One-shot effects. */
+// ---------------------------------------------------------------- effects
+
 export function sfx(name: Sfx): void {
+  switch (name) {
+    case 'rumble': play('rumble', { vol: 1 }); play('crack', { vol: 0.7, delay: 0.4 }); break;
+    case 'thud': play('thud', { vol: 0.9, rate: 0.8 }); play('crack', { vol: 0.4, rate: 0.9 }); break;
+    case 'paper': play(pick(['paper-1', 'paper-2'] as const), { vol: 0.6, rate: vary(0.05) }); break;
+    case 'page': play('page', { vol: 0.6 }); break;
+    case 'pick': play(pick(['pick-1', 'pick-2', 'pick-3'] as const), { vol: 0.45, rate: vary(0.06) }); break;
+    case 'climb': play(pick(['ladder-1', 'ladder-2', 'ladder-3', 'ladder-4'] as const), { vol: 0.55, rate: vary(0.05) }); break;
+    case 'pickup': play('pickup', { vol: 0.7, rate: vary(0.05) }); break;
+    case 'pot': play('pot', { vol: 0.5 }); break;
+    case 'select': play('click', { vol: 0.5, rate: vary(0.04) }); break;
+    case 'letter-open': play('letter-open', { vol: 0.8 }); break;
+    case 'letter-close': play('letter-close', { vol: 0.7 }); play('paper-handle', { vol: 0.25, delay: 0.25 }); break;
+    case 'objective': chime(); break;
+  }
+}
+
+/** A soft two-note bell when the goal changes. */
+function chime(): void {
   const a = audio();
   if (!a || !master) return;
   const t = a.currentTime;
-  const out = a.createGain();
-  out.connect(master);
-  const burst = (dur: number, freq: number, vol: number, type: BiquadFilterType = 'lowpass') => {
-    const src = a.createBufferSource();
-    src.buffer = noiseBuffer(a, dur, type === 'lowpass');
-    const f = a.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    const g = a.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f).connect(g).connect(out);
-    src.start(t);
-  };
-  const tone = (freq: number, dur: number, vol: number) => {
+  [[659.3, 0], [987.8, 0.13]].forEach(([f, d]) => {
     const o = a.createOscillator();
     o.type = 'sine';
-    o.frequency.value = freq;
+    o.frequency.value = f;
     const g = a.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(out);
-    o.start(t);
-    o.stop(t + dur);
-  };
-  switch (name) {
-    case 'rumble': burst(3.2, 90, 0.9); break;
-    case 'thud': burst(0.5, 140, 0.7); break;
-    case 'paper': burst(0.25, 2600, 0.12, 'highpass'); break;
-    case 'pick': burst(0.12, 1800, 0.25, 'bandpass'); tone(880, 0.15, 0.04); break;
-    case 'climb': burst(0.18, 900, 0.18, 'bandpass'); break;
-    case 'select': tone(660, 0.09, 0.05); break;
+    g.gain.setValueAtTime(0, t + d);
+    g.gain.linearRampToValueAtTime(0.07, t + d + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.9);
+    o.connect(g).connect(master!);
+    o.start(t + d);
+    o.stop(t + d + 1);
+  });
+}
+
+/** One footstep. Quieter for people the player is not controlling. */
+export function step(surface: Surface, vol = 1): void {
+  const n = 1 + Math.floor(Math.random() * 4);
+  play(`step-${surface}-${n}` as File, { vol: (surface === 'stone' ? 0.35 : 0.45) * vol * vary(0.15), rate: vary(0.07) });
+}
+
+/** A wordless reaction: a thoughtful hm, a sigh, a short laugh... pitched to the person. */
+export function react(who: Speaker, kind: Reaction): void {
+  const v = VOICES[who];
+  const rate = v.rate * vary(0.02);
+  switch (kind) {
+    case 'hm': play(v.hm, { vol: 0.8, rate: v.hm === 'hm-think' ? rate : vary(0.02) }); break;
+    case 'sigh': play('sigh', { vol: 0.75, rate }); break;
+    case 'breath': play('breath', { vol: 0.6, rate }); break;
+    case 'gasp': play('gasp', { vol: 0.8, rate }); break;
+    case 'laugh': play('laugh', { vol: 0.6, rate }); break;
+    case 'effort': play(pick(['effort-1', 'effort-2'] as const), { vol: 0.5, rate }); break;
   }
+}
+
+/**
+ * Talking babble: a soft pitched blip on every other letter, its note taken
+ * from the letter so the same line always "sounds" the same.
+ */
+export function voice(who: Speaker, ch: string | undefined, i: number): void {
+  if (!ch || i % 2 || !/[a-z]/i.test(ch)) return;
+  const a = audio();
+  if (!a || !master) return;
+  const v = VOICES[who];
+  const steps = [0, 2, 4, 5, 7, -3, -5];
+  const semi = steps[ch.toLowerCase().charCodeAt(0) % steps.length];
+  const t = a.currentTime;
+  const f = v.base * Math.pow(2, semi / 12);
+  const o1 = a.createOscillator(), o2 = a.createOscillator();
+  o1.type = 'triangle'; o2.type = 'sine';
+  o1.frequency.setValueAtTime(f, t);
+  o1.frequency.linearRampToValueAtTime(f * 0.94, t + 0.07);
+  o2.frequency.value = f * 2;
+  // A vowel-like colour: a soft band around the second formant.
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 900 + ((ch.charCodeAt(0) * 37) % 700);
+  bp.Q.value = 1.2;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.11, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+  const g2 = a.createGain();
+  g2.gain.value = 0.35;
+  o1.connect(g);
+  o2.connect(g2).connect(g);
+  g.connect(bp).connect(master);
+  // A little of the dry tone too, so low voices do not vanish on small speakers.
+  const dry = a.createGain();
+  dry.gain.value = 0.35;
+  g.connect(dry).connect(master);
+  o1.start(t); o2.start(t);
+  o1.stop(t + 0.09); o2.stop(t + 0.09);
 }
 
 export function setMuted(m: boolean): void {

@@ -117,6 +117,10 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     registerFrames(scene, 'smoke', [ruins.smoke(3), ruins.smoke(4), ruins.smoke(5)]);
     registerFrames(scene, 'ash', [props.dot('#b9b2a6'), props.dot('#8d877e', 2)]);
     registerFrames(scene, 'spark', [ruins.spark()]);
+    registerFrames(scene, 'you-arrow', [ruins.youArrow()]);
+    registerFrames(scene, 'goal-pin', [ruins.goalPin()]);
+    registerFrames(scene, 'goal-arrow', [ruins.goalArrow()]);
+    registerFrames(scene, 'ring', [ruins.ring()]);
   }],
   ['Walking the old roads', (scene) => {
     for (const m of Object.values(MAPS)) {

@@ -266,3 +266,36 @@ export function spark(): PixelCanvas {
   p.set(3, 3, '#f7f1e3');
   return p.outline(C.outline);
 }
+
+/** The marker over the player: a small downward chevron in leaf green. */
+export function youArrow(): PixelCanvas {
+  const p = new PixelCanvas(11, 9);
+  const rows = ['#########', '.#######.', '..#####..', '...###...', '....#....'];
+  rows.forEach((row, y) => row.split('').forEach((c, x) => { if (c === '#') p.set(x + 1, y + 1, y === 0 ? '#a8c07e' : y < 3 ? '#8fae68' : '#6f9150'); }));
+  return p.outline(C.outline);
+}
+
+/** A pin over the current goal: a cream diamond on a short stalk. */
+export function goalPin(): PixelCanvas {
+  const p = new PixelCanvas(11, 15);
+  const rows = ['....#....', '...###...', '..#####..', '.#######.', '..#####..', '...###...', '....#....'];
+  rows.forEach((row, y) => row.split('').forEach((c, x) => { if (c === '#') p.set(x + 1, y + 1, x < 4 && y < 4 ? '#f7f1e3' : '#d9cdb0'); }));
+  p.set(5, 8, '#b9ae94'); p.set(5, 9, '#b9ae94'); p.set(5, 10, '#8d8470');
+  p.rect(4, 12, 3, 1, '#0d0b0a', 90);
+  return p.outline(C.outline);
+}
+
+/** The arrow at the screen edge that points toward an off-screen goal (points right; rotated in game). */
+export function goalArrow(): PixelCanvas {
+  const p = new PixelCanvas(12, 11);
+  const rows = ['##.......', '####.....', '######...', '########.', '######...', '####.....', '##.......'];
+  rows.forEach((row, y) => row.split('').forEach((c, x) => { if (c === '#') p.set(x + 1, y + 2, y < 3 ? '#a8c07e' : '#8fae68'); }));
+  return p.outline(C.outline);
+}
+
+/** A flat ring on the ground, used for the pulse under the player. */
+export function ring(): PixelCanvas {
+  const p = new PixelCanvas(29, 11);
+  for (let a = 0; a < Math.PI * 2; a += 0.02) p.set(Math.round(14 + Math.cos(a) * 13), Math.round(5 + Math.sin(a) * 4.5), '#cfe0a8');
+  return p;
+}

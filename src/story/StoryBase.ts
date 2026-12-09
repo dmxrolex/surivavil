@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { clearUI, el, ICON, mount, sheet, unmount } from '../ui/ui';
 import { DIRS, WALK_FRAMES, type Dir } from '../art/cast';
-import { sfx } from '../audio/sound';
+import { react, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
 
 export type Speaker = 'Torin' | 'Obren' | 'Leoric';
-export interface Line { who?: Speaker; text: string; auto?: number }
+/** One line of dialogue. No speaker means the narrator. `react` plays a wordless sound
+ *  (a sigh, a laugh...) as the line starts: the speaker's, or Torin's for narration. */
+export interface Line { who?: Speaker; text: string; auto?: number; react?: Reaction }
 
 /** Someone in the world who can walk and turn. */
 export interface Actor {
@@ -27,7 +29,12 @@ export interface Spot {
   once?: boolean;
   /** Shows a small marker while unused. */
   marker?: boolean;
+  /** Torin notices it by himself when he walks close; no button needed. */
+  auto?: boolean;
 }
+
+/** Where the current objective is: a fixed point, or one that follows something. */
+export type Goal = [number, number] | (() => [number, number] | undefined);
 
 /** A floor area that runs a script when the player steps into it. */
 export interface Zone { rect: Phaser.Geom.Rectangle; enter: () => Promise<void> | void; once?: boolean }
@@ -58,6 +65,8 @@ export abstract class StoryBase extends Phaser.Scene {
   private plate!: Phaser.GameObjects.Image;
   private nextArrow!: Phaser.GameObjects.Image;
   private textEl?: HTMLElement;
+  /** The narrator: film bars, a dimmed world and centred text, with no box or portrait. */
+  private cine?: { root: HTMLElement; text: HTMLElement; next: HTMLElement };
   private nameEl?: HTMLElement;
   private speaking: Speaker | null = null;
   private talking = false;
@@ -82,6 +91,14 @@ export abstract class StoryBase extends Phaser.Scene {
   private near?: Spot;
   private endRoam?: () => void;
   private busy = false;
+  private goal?: Goal;
+  private objectiveEl?: HTMLElement;
+  private youArrow?: Phaser.GameObjects.Image;
+  private goalPin?: Phaser.GameObjects.Image;
+  private goalArrow?: Phaser.GameObjects.Image;
+  private mini?: { root: HTMLElement; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; scale: number; w: number; h: number };
+  private miniTimer = 0;
+  private moved = false;
 
   private onKey = (e: KeyboardEvent) => {
     if (e.code === 'Escape') { e.preventDefault(); this.toggleMenu(); return; }
@@ -107,6 +124,11 @@ export abstract class StoryBase extends Phaser.Scene {
     this.advance = undefined;
     this.busy = false;
     this.objective = '';
+    this.cine = undefined;
+    this.goal = undefined;
+    this.objectiveEl = undefined;
+    this.mini = undefined;
+    this.moved = false;
 
     this.world = this.add.layer();
     this.ui = this.add.layer().setDepth(10);
@@ -118,6 +140,7 @@ export abstract class StoryBase extends Phaser.Scene {
 
     this.buildDialogue();
     this.buildHud(hudLabel);
+    this.buildGuides();
 
     window.addEventListener('keydown', this.onKey);
     this.events.once('shutdown', () => {
@@ -125,6 +148,9 @@ export abstract class StoryBase extends Phaser.Scene {
       this.textEl = undefined;
       this.nameEl = undefined;
       this.hint = undefined;
+      this.cine = undefined;
+      this.objectiveEl = undefined;
+      this.mini = undefined;
     });
 
     const kb = this.input.keyboard!;
@@ -147,6 +173,7 @@ export abstract class StoryBase extends Phaser.Scene {
 
   update(_t: number, dt: number): void {
     if (this.control && !this.menuOpen && this.player) this.walk(dt);
+    this.updateGuides(dt);
   }
 
   /** Adds an object to the world layer. */
@@ -162,6 +189,11 @@ export abstract class StoryBase extends Phaser.Scene {
     const sprite = this.w(this.add.sprite(x, y, `${name}-walk`).setOrigin(0.5, 1).setDepth(y));
     const a: Actor = { sprite, name, facing };
     this.actors[who] = a;
+    // Footsteps land on the two frames where a foot is planted.
+    sprite.on('animationupdate', (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
+      if (!anim.key.includes('-walk-') || (frame.index !== 2 && frame.index !== 5) || !sprite.visible) return;
+      step(this.surfaceAt(sprite.x, sprite.y), a === this.player && this.control ? 1 : 0.55);
+    });
     this.face(a, facing);
     return a;
   }
@@ -202,6 +234,9 @@ export abstract class StoryBase extends Phaser.Scene {
     a.sprite.setTint([0xffffff, 0xb4aca2, 0x7a736c, 0x4a4642][lvl]);
   }
 
+  /** What the ground is made of at a world point, for footsteps. */
+  protected surfaceAt(_x: number, _y: number): Surface { return 'dirt'; }
+
   /** Light level 0..3 at a world point; maps with lamps override this. */
   protected lightAt(_x: number, _y: number): number { return 0; }
 
@@ -209,7 +244,7 @@ export abstract class StoryBase extends Phaser.Scene {
   protected open(_x: number, _y: number): boolean { return true; }
 
   private free(x: number, y: number): boolean {
-    const foot = new Phaser.Geom.Rectangle(x - 6, y - 4, 12, 5);
+    const foot = new Phaser.Geom.Rectangle(x - 5, y - 3, 10, 4);
     if (!this.open(foot.left, foot.top) || !this.open(foot.right, foot.top) ||
         !this.open(foot.left, foot.bottom) || !this.open(foot.right, foot.bottom)) return false;
     for (const a of Object.values(this.actors)) {
@@ -227,9 +262,10 @@ export abstract class StoryBase extends Phaser.Scene {
   // ---------------------------------------------------------------- roaming
 
   /** Gives the player control until a script calls `stopRoam()`. */
-  protected roam(who: Speaker, objective: string): Promise<void> {
+  protected roam(who: Speaker, objective: string, goal?: Goal): Promise<void> {
     this.player = this.actors[who];
-    this.objective = objective;
+    this.setObjective(objective, goal);
+    this.pulse();
     this.followPlayer();
     this.hint ??= mount(el('div', 'hint'), false);
     this.hintKey = '';
@@ -250,10 +286,21 @@ export abstract class StoryBase extends Phaser.Scene {
     done?.();
   }
 
-  protected setObjective(text: string): void {
+  /** The goal shown in the corner card, with an arrow toward `goal` when it is off screen. */
+  protected setObjective(text: string, goal?: Goal): void {
+    const changed = text !== this.objective;
     this.objective = text;
+    this.goal = goal;
     this.hintKey = '';
     this.refreshHint();
+    if (!this.objectiveEl) return;
+    this.objectiveEl.querySelector('.text')!.textContent = text;
+    if (changed && text) {
+      sfx('objective');
+      this.objectiveEl.classList.remove('flash');
+      void this.objectiveEl.offsetWidth;
+      this.objectiveEl.classList.add('flash');
+    }
   }
 
   protected followPlayer(): void {
@@ -280,8 +327,8 @@ export abstract class StoryBase extends Phaser.Scene {
     if (this.near === s) this.near = undefined;
   }
 
-  private async interact(): Promise<void> {
-    const s = this.near;
+  private async interact(spot?: Spot): Promise<void> {
+    const s = spot ?? this.near;
     if (!s || this.busy) return;
     this.busy = true;
     this.control = false;
@@ -306,12 +353,13 @@ export abstract class StoryBase extends Phaser.Scene {
   private refreshHint(): void {
     if (!this.hint) return;
     const s = this.near;
-    const key = s ? `${s.verb}|${s.label}` : `walk|${this.objective}`;
+    const key = s ? `${s.verb}|${s.label}` : this.moved ? 'none' : 'walk';
     if (key === this.hintKey) return;
     this.hintKey = key;
+    this.hint.classList.toggle('gone', key === 'none');
     this.hint.innerHTML = s
       ? `<span class="key">E</span> ${s.verb} <b>${s.label}</b>`
-      : `${KEYS_WALK}${this.objective ? `<span class="sep"></span>${this.objective}` : ''}`;
+      : key === 'walk' ? KEYS_WALK : '';
   }
 
   private walk(dt: number): void {
@@ -323,10 +371,17 @@ export abstract class StoryBase extends Phaser.Scene {
     if (vx || vy) {
       const l = Math.hypot(vx, vy);
       vx /= l; vy /= l;
+      this.moved = true;
       const step = (WALK_SPEED * dt) / 1000;
       const nx = p.x + vx * step, ny = p.y + vy * step;
-      if (this.free(nx, p.y)) p.x = nx;
-      if (this.free(p.x, ny)) p.y = ny;
+      const movedX = this.free(nx, p.y);
+      if (movedX) p.x = nx;
+      const movedY = this.free(p.x, ny);
+      if (movedY) p.y = ny;
+      // Corner help: walking straight into the edge of a doorway or a corner,
+      // slide sideways around it instead of sticking on a single pixel.
+      if (!movedX && !vy) this.slide(p, nx, p.y, 0, 1, step);
+      if (!movedY && !vx) this.slide(p, p.x, ny, 1, 0, step);
       const d: Dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'left' : 'right') : vy < 0 ? 'up' : 'down';
       if (d !== a.facing || !p.anims.isPlaying) { a.facing = d; p.play(`${a.name}-walk-${d}`, true); }
     } else if (p.anims.isPlaying) {
@@ -342,6 +397,7 @@ export abstract class StoryBase extends Phaser.Scene {
     }
     this.near = best;
     this.refreshHint();
+    if (best?.auto && !this.busy) { void this.interact(best); return; }
 
     for (const z of this.zones) {
       if (!z.rect.contains(p.x, p.y)) continue;
@@ -349,6 +405,18 @@ export abstract class StoryBase extends Phaser.Scene {
       this.runZone(z);
       break;
     }
+  }
+
+  /** Tries small side steps (along ax, ay) that would let the blocked move through. */
+  private slide(p: Phaser.GameObjects.Sprite, tx: number, ty: number, ax: number, ay: number, step: number): void {
+    for (let o = 1; o <= 12; o++)
+      for (const sgn of [1, -1]) {
+        if (this.free(tx + ax * o * sgn, ty + ay * o * sgn)) {
+          const m = Math.min(step, o);
+          if (this.free(p.x + ax * m * sgn, p.y + ay * m * sgn)) { p.x += ax * m * sgn; p.y += ay * m * sgn; }
+          return;
+        }
+      }
   }
 
   private async runZone(z: Zone): Promise<void> {
@@ -362,6 +430,125 @@ export abstract class StoryBase extends Phaser.Scene {
       this.followPlayer();
       this.hint?.classList.remove('hidden');
       this.control = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- guides
+
+  /** The texture shown in the minimap; scenes with a map return its key. */
+  protected minimapKey(): string | null { return null; }
+
+  /** The marker over the player, the objective card, the goal pin and edge arrow, and the minimap. */
+  private buildGuides(): void {
+    this.youArrow = this.w(this.add.image(0, 0, 'you-arrow').setDepth(6000).setVisible(false));
+    this.goalPin = this.w(this.add.image(0, 0, 'goal-pin').setOrigin(0.5, 1).setDepth(6000).setVisible(false));
+    this.goalArrow = this.add.image(0, 0, 'goal-arrow').setScale(2).setVisible(false);
+    this.ui.add(this.goalArrow);
+
+    this.objectiveEl = mount(el('div', 'objective', '<span class="flag"></span><span class="text"></span>'), false);
+
+    const key = this.minimapKey();
+    if (key && this.textures.exists(key)) {
+      const src = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+      const scale = Math.min(132 / src.width, 92 / src.height);
+      const w = Math.round(src.width * scale), h = Math.round(src.height * scale);
+      const root = mount(el('div', 'minimap'), false);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      root.appendChild(canvas);
+      root.style.aspectRatio = `${w} / ${h}`;
+      // The map itself, drawn once, a little darker so the dots stand out.
+      const bg = document.createElement('canvas');
+      bg.width = w; bg.height = h;
+      const b = bg.getContext('2d')!;
+      b.imageSmoothingEnabled = true;
+      b.imageSmoothingQuality = 'high';
+      b.drawImage(src, 0, 0, w, h);
+      b.fillStyle = 'rgba(12, 13, 16, 0.25)';
+      b.fillRect(0, 0, w, h);
+      const ctx = canvas.getContext('2d')!;
+      this.mini = { root, canvas, ctx, scale, w, h };
+      (this.mini as unknown as { bg: HTMLCanvasElement }).bg = bg;
+    }
+  }
+
+  private goalPos(): [number, number] | undefined {
+    const g = this.goal;
+    return typeof g === 'function' ? g() : g;
+  }
+
+  private updateGuides(dt: number): void {
+    const show = this.control && !!this.player && !this.menuOpen;
+    const t = this.time.now;
+    const bob = Math.round(Math.sin(t / 220) * 1.5);
+
+    // Torin's marker: a small bobbing arrow over his head while you control him.
+    const you = this.youArrow;
+    if (you) {
+      you.setVisible(show);
+      if (show) you.setPosition(Math.round(this.player!.sprite.x), Math.round(this.player!.sprite.y - 62 + bob));
+    }
+
+    // The goal: a pin when it is on screen, an arrow at the edge when it is not.
+    const goal = show ? this.goalPos() : undefined;
+    const cam = this.cameras.main;
+    const view = cam.worldView;
+    let onScreen = false;
+    if (goal) {
+      onScreen = goal[0] > view.x + 8 && goal[0] < view.right - 8 && goal[1] > view.y + 8 && goal[1] < view.bottom - 8;
+      const near = this.player && Phaser.Math.Distance.Between(this.player.sprite.x, this.player.sprite.y, goal[0], goal[1]) < 26;
+      this.goalPin?.setVisible(onScreen && !near).setPosition(goal[0], goal[1] - 26 + bob);
+      if (!onScreen && this.goalArrow) {
+        const sx = (goal[0] - view.x) * cam.zoom, sy = (goal[1] - view.y) * cam.zoom;
+        const ang = Math.atan2(sy - 180, sx - 320);
+        // Push the arrow to the edge of the screen, along the line to the goal.
+        const k = Math.min(Math.abs(290 / Math.cos(ang)), Math.abs(150 / Math.sin(ang)));
+        this.goalArrow.setVisible(true).setRotation(ang)
+          .setPosition(Math.round(320 + Math.cos(ang) * k), Math.round(180 + Math.sin(ang) * k));
+      } else this.goalArrow?.setVisible(false);
+    } else {
+      this.goalPin?.setVisible(false);
+      this.goalArrow?.setVisible(false);
+    }
+
+    this.objectiveEl?.classList.toggle('show', show && !!this.objective);
+
+    const m = this.mini;
+    if (!m) return;
+    m.root.classList.toggle('show', show);
+    this.miniTimer -= dt;
+    if (!show || this.miniTimer > 0) return;
+    this.miniTimer = 100;
+    const c = m.ctx, k = m.scale;
+    c.clearRect(0, 0, m.w, m.h);
+    c.drawImage((m as unknown as { bg: HTMLCanvasElement }).bg, 0, 0);
+    // What the camera sees.
+    c.strokeStyle = 'rgba(239, 230, 210, 0.35)';
+    c.lineWidth = 1;
+    c.strokeRect(Math.round(view.x * k) + 0.5, Math.round(view.y * k) + 0.5, Math.round(view.width * k), Math.round(view.height * k));
+    const dot = (x: number, y: number, r: number, fill: string, ring?: string) => {
+      c.beginPath();
+      c.arc(x * k, y * k, r, 0, Math.PI * 2);
+      if (ring) { c.lineWidth = 2; c.strokeStyle = ring; c.stroke(); }
+      c.fillStyle = fill;
+      c.fill();
+    };
+    for (const s of this.spots) if (s.marker) dot(s.x, s.y, 1.6, '#cfc3a6');
+    if (goal) dot(goal[0], goal[1], 2.6 + (Math.sin(t / 200) > 0 ? 0.8 : 0), '#8fae68', '#1b1e22');
+    for (const a of Object.values(this.actors)) {
+      if (!a || a === this.player || !a.sprite.visible) continue;
+      dot(a.sprite.x, a.sprite.y, 2, '#7f97a6', '#1b1e22');
+    }
+    if (this.player) dot(this.player.sprite.x, this.player.sprite.y, 2.6, '#efe6d2', '#1b1e22');
+  }
+
+  /** A ring that spreads from the player's feet when control is handed over. */
+  private pulse(): void {
+    const p = this.player?.sprite;
+    if (!p) return;
+    for (const delay of [0, 350]) {
+      const r = this.w(this.add.image(p.x, p.y - 1, 'ring').setDepth(p.y - 1).setAlpha(0).setScale(0.4));
+      this.tweens.add({ targets: r, scale: 1.6, alpha: { from: 0.9, to: 0 }, duration: 900, delay, onComplete: () => r.destroy() });
     }
   }
 
@@ -393,13 +580,13 @@ export abstract class StoryBase extends Phaser.Scene {
     });
   }
 
-  private showBox(who?: Speaker): void {
+  private showBox(who: Speaker): void {
+    this.hideNarration();
     this.box.setVisible(true);
-    const withFace = !!who;
-    this.portrait.setVisible(withFace);
-    this.plate.setVisible(withFace);
-    if (who) this.portrait.setTexture(`portrait-${who.toLowerCase()}`, '0');
-    this.speaking = who ?? null;
+    this.portrait.setVisible(true);
+    this.plate.setVisible(true);
+    this.portrait.setTexture(`portrait-${who.toLowerCase()}`, '0');
+    this.speaking = who;
 
     if (!this.textEl) {
       this.textEl = mount(el('div', 'dlg-text'), false);
@@ -409,18 +596,45 @@ export abstract class StoryBase extends Phaser.Scene {
         width: `${(PLATE.w / 640) * 100}%`, height: `${(PLATE.h / 360) * 100}%`,
       });
     }
-    const left = withFace ? 216 : BOX.x + 28;
+    const left = 216;
     Object.assign(this.textEl.style, {
       left: `${(left / 640) * 100}%`,
       top: `${((BOX.y + 16) / 360) * 100}%`,
       width: `${((BOX.x + BOX.w - 34 - left) / 640) * 100}%`,
     });
-    this.textEl.classList.toggle('narration', !withFace);
-    this.nameEl!.textContent = who ?? '';
-    this.nameEl!.style.display = withFace ? 'flex' : 'none';
+    this.nameEl!.textContent = who;
+    this.nameEl!.style.display = 'flex';
+  }
+
+  /** Switches from the speech box to the narrator's look. */
+  private showNarration(): HTMLElement {
+    this.box.setVisible(false);
+    this.portrait.setVisible(false);
+    this.plate.setVisible(false);
+    this.nextArrow.setVisible(false);
+    this.speaking = null;
+    this.textEl?.remove(); this.nameEl?.remove();
+    this.textEl = undefined; this.nameEl = undefined;
+    if (!this.cine) {
+      const root = mount(el('div', 'cine'), false);
+      root.innerHTML = '<div class="cine-dim"></div><div class="cine-bar top"></div><div class="cine-bar bottom"><div class="cine-text"></div><div class="cine-next"></div></div>';
+      this.cine = { root, text: root.querySelector('.cine-text')!, next: root.querySelector('.cine-next')! };
+      // Let the bars slide in on the next frame.
+      requestAnimationFrame(() => requestAnimationFrame(() => this.cine?.root.classList.add('on')));
+    }
+    return this.cine.text;
+  }
+
+  private hideNarration(): void {
+    const c = this.cine;
+    if (!c) return;
+    this.cine = undefined;
+    c.root.classList.remove('on');
+    window.setTimeout(() => c.root.remove(), 450);
   }
 
   protected hideBox(): void {
+    this.hideNarration();
     this.box.setVisible(false);
     this.portrait.setVisible(false);
     this.plate.setVisible(false);
@@ -433,6 +647,14 @@ export abstract class StoryBase extends Phaser.Scene {
     this.advance = undefined;
   }
 
+  /** While the narrator speaks, the camera lets go of everyone and drifts slowly. */
+  private drift(): void {
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    const mid = cam.midPoint;
+    cam.pan(mid.x + 16, mid.y - 6, 6000, 'Sine.easeInOut', true);
+  }
+
   /** Moves the camera so the speaker sits in the open space above the dialogue box. */
   protected focus(who: Speaker, ms = 900): void {
     const a = this.actors[who];
@@ -442,27 +664,50 @@ export abstract class StoryBase extends Phaser.Scene {
     cam.pan(a.sprite.x, a.sprite.y + 10, ms, 'Sine.easeInOut', true);
   }
 
-  /** Shows one line with a typewriter effect. Resolves when the player moves on. */
+  /**
+   * Shows one line with a typewriter effect. Resolves when the player moves on.
+   * Lines with a speaker use the box and portrait; lines without one are the
+   * narrator, shown between film bars while the camera drifts on its own.
+   */
   protected say(line: Line, opts: { pan?: boolean } = {}): Promise<void> {
     return new Promise((resolve) => {
-      this.showBox(line.who);
-      if (line.who && !this.quaking && opts.pan !== false) this.focus(line.who);
-      const textEl = this.textEl!;
+      const who = line.who;
+      if (line.react) react(who ?? 'Torin', line.react);
+      let textEl: HTMLElement;
+      if (who) {
+        this.showBox(who);
+        if (!this.quaking && opts.pan !== false) this.focus(who);
+        textEl = this.textEl!;
+      } else {
+        textEl = this.showNarration();
+        if (!this.quaking && opts.pan !== false) this.drift();
+      }
+      const setNext = (on: boolean) => {
+        if (who) this.nextArrow.setVisible(on);
+        else this.cine?.next.classList.toggle('on', on);
+      };
       textEl.textContent = '';
-      this.nextArrow.setVisible(false);
+      setNext(false);
       let shown = 0;
       this.talking = true;
       const done = () => {
         this.talking = false;
         textEl.textContent = line.text;
-        this.nextArrow.setVisible(true);
+        setNext(true);
         if (this.speaking) this.portrait.setFrame('0');
       };
       const typer = this.time.addEvent({
-        delay: 26, repeat: line.text.length - 1,
+        // The narrator reads a little slower than people talk.
+        delay: who ? 26 : 34, repeat: line.text.length - 1,
         callback: () => {
           shown++;
-          textEl.textContent = line.text.slice(0, shown);
+          if (who) textEl.textContent = line.text.slice(0, shown);
+          else {
+            // Centred text: lay out the whole line, then reveal it, so words never slide sideways.
+            const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            textEl.innerHTML = `${esc(line.text.slice(0, shown))}<span class="ghost">${esc(line.text.slice(shown))}</span>`;
+          }
+          if (who) voice(who, line.text[shown - 1], shown);
           if (shown >= line.text.length) done();
         },
       });
@@ -518,12 +763,12 @@ export abstract class StoryBase extends Phaser.Scene {
   /** Shows a written note on paper. Resolves when it is put away. */
   protected note(html: string, sign = ''): Promise<void> {
     return new Promise((resolve) => {
-      sfx('paper');
+      sfx('letter-open');
       const scrim = mount(el('div', 'scrim note-scrim'));
       const paper = mount(el('div', 'note interactive', `<div class="body">${html}</div>${sign ? `<div class="sign">${sign}</div>` : ''}<div class="close"><span class="key">E</span> Put it away</div>`));
       const close = () => {
         this.modal = undefined;
-        sfx('paper');
+        sfx('letter-close');
         unmount(paper, 300);
         unmount(scrim, 300);
         this.time.delayedCall(320, () => resolve());

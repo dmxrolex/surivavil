@@ -253,3 +253,51 @@ html, body {
 .note .sign { margin-top: 1em; text-align: right; font-style: italic; color: #6b5d4b; }
 .note .close { margin-top: 1.4em; padding-top: 0.9em; border-top: 1px solid rgba(58, 49, 40, 0.15); font-size: 0.75em; color: #7d705d; }
 .note .close .key { background: rgba(58, 49, 40, 0.1); border-color: rgba(58, 49, 40, 0.2); color: #3a3128; }
+
+/* The narrator: flat film bars, a slightly dimmed world, centred text. No box, no face. */
+.hud { z-index: 3; }
+.cine { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.cine-dim { position: absolute; inset: 0; background: rgba(8, 9, 11, 0.3); opacity: 0; transition: opacity 450ms ease; }
+.cine-bar { position: absolute; left: 0; right: 0; background: #0b0c0e; transition: transform 450ms ease; }
+.cine-bar.top { top: 0; height: 11%; transform: translateY(-100%); }
+.cine-bar.bottom {
+  bottom: 0; height: 27%; transform: translateY(100%);
+  display: flex; align-items: center; justify-content: center;
+}
+.cine.on .cine-dim { opacity: 1; }
+.cine.on .cine-bar { transform: translateY(0); }
+.cine-text {
+  width: 68%; text-align: center;
+  font-family: 'Pixelify Sans', 'Inter', monospace; font-size: 2.1cqw; line-height: 1.5; letter-spacing: 0.03em;
+  color: #cfc3a6;
+}
+.cine-next {
+  position: absolute; right: 4%; bottom: 14%;
+  width: 0.7cqw; height: 0.7cqw; border-radius: 1em; background: #8d8470; opacity: 0;
+}
+.cine-next.on { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
+.cine-text .ghost { visibility: hidden; }
+
+/* Current objective, under the HUD pill. Flashes when it changes. */
+.objective {
+  position: absolute; left: 2.2%; top: 12%; z-index: 3;
+  display: inline-flex; align-items: center; gap: 0.6em; max-width: 40%;
+  padding: 0.55em 1em 0.55em 0.8em; border-radius: 1em;
+  background: var(--card); border: 1px solid var(--line);
+  font-size: 0.82em; font-weight: 500; color: var(--text);
+  opacity: 0; transform: translateY(-0.3em); transition: opacity 300ms ease, transform 300ms ease;
+}
+.objective.show { opacity: 1; transform: none; }
+.objective .flag { width: 0.55em; height: 0.55em; border-radius: 0.2em; background: var(--accent); transform: rotate(45deg); flex: none; }
+.objective.flash { animation: objflash 1.2s ease; }
+@keyframes objflash { 0%, 40% { border-color: rgba(143, 174, 104, 0.9); } 100% { border-color: var(--line); } }
+
+/* Minimap, top right under the menu button. */
+.minimap {
+  position: absolute; right: 2.2%; top: 12%; width: 19%; z-index: 3;
+  border-radius: 0.9em; overflow: hidden; border: 1px solid var(--line); background: #101215;
+  opacity: 0; transition: opacity 300ms ease;
+}
+.minimap.show { opacity: 1; }
+.minimap canvas { display: block; width: 100%; height: 100%; }
+.hint.gone { opacity: 0; }

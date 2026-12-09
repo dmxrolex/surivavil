@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TILE, type BakedMap } from '../art/tiles';
 import { MAPS, type StoryMap } from '../story/maps';
 import { StoryBase, type Speaker } from '../story/StoryBase';
-import { ambient, sfx } from '../audio/sound';
+import { ambient, react, sfx, type Surface } from '../audio/sound';
 import { el, mount } from '../ui/ui';
 
 /**
@@ -63,6 +63,14 @@ export class FieldScene extends StoryBase {
     return !this.baked.solid[r * this.baked.cols + c];
   }
 
+  protected minimapKey(): string { return `map-${this.map.id}`; }
+
+  protected surfaceAt(x: number, y: number): Surface {
+    const row = this.map.rows[Math.floor(y / TILE)] ?? '';
+    const kind = this.map.legend[row[Math.floor(x / TILE)] ?? ''] ?? this.map.under;
+    return kind === 'plank' ? 'wood' : kind === 'cobble' || kind === 'stone' ? 'stone' : 'dirt';
+  }
+
   protected lightAt(x: number, y: number): number {
     return this.baked.shade(Math.round(x), Math.round(y));
   }
@@ -105,6 +113,7 @@ export class FieldScene extends StoryBase {
   }
 
   private take(tex: string): void {
+    sfx('pickup');
     const img = this.props.get(tex);
     if (img) this.tweens.add({ targets: img, alpha: 0, y: img.y - 4, duration: 300, onComplete: () => img.destroy() });
   }
@@ -131,28 +140,31 @@ export class FieldScene extends StoryBase {
     await this.walkTo(leoric, [leoric.sprite.x, leoric.sprite.y + 6]);
     this.face(leoric, 'left');
     await this.lines([
-      { who: 'Leoric', text: 'Torin. Ob. Over here. Feel that? Air. It’s moving.' },
-      { who: 'Obren', text: 'The old vent shaft? That’s been shut since Vey’s surveyors left.' },
+      { who: 'Leoric', text: 'Torin. Ob. Over here. Feel that? Air. It’s moving.', react: 'gasp' },
+      { who: 'Obren', text: 'The old vent shaft? That’s been shut since Vey’s surveyors left.', react: 'hm' },
       { who: 'Leoric', text: 'Somebody forgot to shut it properly. There’s a ladder. And light at the top.' },
-      { who: 'Torin', text: 'Light.' },
+      { who: 'Torin', text: 'Light.', react: 'breath' },
       { who: 'Leoric', text: 'Get your things. We climb while the lamp lasts.' },
     ]);
     this.hideBox();
     this.face(obren, 'down');
 
     const f = this.flags();
+    // The pick first, then Hanna's note, then the ladder.
+    const gather = (): [number, number] =>
+      !f.pick ? this.mark('pick') : !f.note ? this.mark('tin') : [this.mark('shaft')[0], this.mark('shaft')[1] + 4];
     const [px, py] = this.mark('pick');
     this.addSpot({
-      x: px, y: py, r: 22, verb: 'Inspect', label: 'your pick', once: true, marker: true,
+      x: px, y: py, r: 22, verb: 'Inspect', label: 'your pick', once: true, marker: true, auto: true,
       use: async () => {
-        await this.say({ text: 'The haft split on the first night, against rock that would not move. You keep the head anyway.' }, { pan: false });
+        await this.say({ text: 'The haft split on the first night, against rock that would not move. You keep the head anyway.', react: 'sigh' }, { pan: false });
         this.take('pick-broken');
         f.pick = true;
       },
     });
     const [tx, ty] = this.mark('tin');
     this.addSpot({
-      x: tx, y: ty, r: 22, verb: 'Read', label: 'Hanna’s note', once: true, marker: true,
+      x: tx, y: ty, r: 22, verb: 'Read', label: 'Hanna’s note', once: true, marker: true, auto: true,
       use: async () => {
         await this.say({ text: 'Your lunch tin. You saved the last of the bread for the second day. Her note is still folded inside.' }, { pan: false });
         await this.note(
@@ -161,15 +173,15 @@ export class FieldScene extends StoryBase {
         );
         this.take('tin');
         f.note = true;
-        await this.say({ who: 'Torin', text: 'I’m coming home, Han.' }, { pan: false });
-        this.setObjective('Climb the vent shaft');
+        await this.say({ who: 'Torin', text: 'I’m coming home, Han.', react: 'breath' }, { pan: false });
+        this.setObjective('Climb the vent shaft', gather);
       },
     });
     const [cx, cy] = this.mark('collapse');
     this.addSpot({
       x: cx, y: cy, r: 30, verb: 'Inspect', label: 'the collapse',
       use: () => this.lines([
-        { text: 'Somewhere behind this rock: the cart, the bench, the coal heap. Eleven years of shifts.' },
+        { text: 'Somewhere behind this rock: the cart, the bench, the coal heap. Eleven years of shifts.', react: 'sigh' },
         { who: 'Torin', text: 'We were never going to dig through that.' },
       ], { pan: false }),
     });
@@ -187,20 +199,20 @@ export class FieldScene extends StoryBase {
         f.obren = ['hope', 'together', 'silent'][pick];
         if (pick === 0) await this.lines([
           { who: 'Torin', text: 'It won’t be. Hanna will have the stew on, and she’ll be furious we’re late.' },
-          { who: 'Obren', text: '...Yeah. Yeah, she will.' },
+          { who: 'Obren', text: '...Yeah. Yeah, she will.', react: 'laugh' },
         ], { pan: false });
         else if (pick === 1) await this.lines([
           { who: 'Torin', text: 'Then we face it together. Same as down here.' },
-          { who: 'Obren', text: 'Same as down here.' },
+          { who: 'Obren', text: 'Same as down here.', react: 'hm' },
         ], { pan: false });
-        else await this.say({ text: 'You don’t answer. Obren doesn’t ask again.' }, { pan: false });
+        else { react('Obren', 'sigh'); await this.say({ text: 'You don’t answer. Obren doesn’t ask again.' }, { pan: false }); }
       },
     });
     this.addSpot({
       x: leoric.sprite.x, y: leoric.sprite.y, r: 26, verb: 'Talk to', label: 'Leoric',
       use: async () => {
         this.faceToward(leoric, torin.sprite.x, torin.sprite.y);
-        await this.say({ who: 'Leoric', text: 'The rungs are old iron. Vey-era. They’ll hold. Probably.' }, { pan: false });
+        await this.say({ who: 'Leoric', text: 'The rungs are old iron. Vey-era. They’ll hold. Probably.', react: 'hm' }, { pan: false });
       },
     });
     const [sx, sy] = this.mark('shaft');
@@ -212,7 +224,7 @@ export class FieldScene extends StoryBase {
       },
     });
 
-    await this.roam('Torin', 'Gather your things');
+    await this.roam('Torin', 'Gather your things', gather);
 
     // The climb.
     await this.say({ who: 'Leoric', text: 'I’ll go first. Ob, you’re last. Nobody looks down.' });
@@ -221,6 +233,7 @@ export class FieldScene extends StoryBase {
     const climb = async (a: typeof torin) => {
       await this.walkTo(a, [bx, by + 8]);
       this.face(a, 'up');
+      react(a.sprite === obren.sprite ? 'Obren' : a.sprite === leoric.sprite ? 'Leoric' : 'Torin', 'effort');
       for (let i = 0; i < 6; i++) {
         sfx('climb');
         await new Promise<void>((res) => this.tweens.add({ targets: a.sprite, y: a.sprite.y - 6, duration: 260, onComplete: () => res() }));
@@ -255,7 +268,7 @@ export class FieldScene extends StoryBase {
     await this.lines([
       { text: 'Daylight. Or what was left of it.' },
       { text: 'Ash was falling, slow and grey, like snow that would not melt.' },
-      { who: 'Obren', text: 'Where’s the bell? Why can’t I hear the bell?' },
+      { who: 'Obren', text: 'Where’s the bell? Why can’t I hear the bell?', react: 'breath' },
     ]);
     this.hideBox();
 
@@ -271,11 +284,11 @@ export class FieldScene extends StoryBase {
     await this.walkTo(obren, [torin.sprite.x - 26, torin.sprite.y - 6]);
     await this.walkTo(leoric, [torin.sprite.x - 50, torin.sprite.y - 12]);
     await this.lines([
-      { who: 'Leoric', text: 'Gods.' },
-      { who: 'Torin', text: 'Hanna.' },
-      { who: 'Torin', text: 'HANNA!' },
+      { who: 'Leoric', text: 'Gods.', react: 'gasp' },
+      { who: 'Torin', text: 'Hanna.', react: 'breath' },
+      { who: 'Torin', text: 'HANNA!', react: 'effort' },
       { who: 'Obren', text: 'Torin, wait. We go together, we—' },
-      { who: 'Leoric', text: 'Let him go, Ob. We’ll check the lower row. Your sister’s house. Then we find him.' },
+      { react: 'sigh', who: 'Leoric', text: 'Let him go, Ob. We’ll check the lower row. Your sister’s house. Then we find him.' },
     ]);
     this.hideBox();
     // Obren and Leoric head down the ramp and west, out of sight.
@@ -295,18 +308,18 @@ export class FieldScene extends StoryBase {
       const [x, y] = this.mark(mark);
       this.addSpot({ x, y, r: 28, verb, label, use: run });
     };
-    spot('well', 'Inspect', 'the well', () => this.say({ text: 'The rope burned through. The bucket is still down there, somewhere in the dark.' }, { pan: false }));
+    spot('well', 'Inspect', 'the well', () => this.say({ text: 'The rope burned through. The bucket is still down there, somewhere in the dark.', react: 'hm' }, { pan: false }));
     spot('notice', 'Read', 'the council notice', async () => {
       await this.note(
         '<b>By order of the Vale Council.</b><br><br>Surveyors in the service of Gorrath Vey will work the north ridge until the ninth. Keep children and animals indoors.<br><br>Report any humming from the ground to the council house.',
         'Posted on the second day of Thaw',
       );
       f.notice = true;
-      await this.say({ who: 'Torin', text: 'Humming.' }, { pan: false });
+      await this.say({ who: 'Torin', text: 'Humming.', react: 'hm' }, { pan: false });
     });
     this.addSpot({
       x: 560, y: 394, r: 30, verb: 'Inspect', label: 'Pell’s cart',
-      use: () => this.say({ text: 'Pell’s bread cart. Jory used to ride on the back of it all the way down to the square.' }, { pan: false }),
+      use: () => this.say({ text: 'Pell’s bread cart. Jory used to ride on the back of it all the way down to the square.', react: 'sigh' }, { pan: false }),
     });
     const [dx, dy] = this.mark('door');
     this.zones.push({
@@ -314,7 +327,7 @@ export class FieldScene extends StoryBase {
       enter: () => this.stopRoam(),
     });
 
-    await this.roam('Torin', 'Go home');
+    await this.roam('Torin', 'Go home', this.mark('door'));
     this.face(torin, 'down');
     await this.fadeOut(900);
     this.scene.start('Field', { map: 'home' });
@@ -337,24 +350,40 @@ export class FieldScene extends StoryBase {
 
     const f = this.flags();
     const found = new Set<string>();
-    const check = () => { if (found.size >= 3) this.stopRoam(); };
+    const items: [string, [number, number]][] = [['pot', [this.mark('pot')[0], this.mark('pot')[1] + 6]], ['horse', this.mark('horse')], ['ribbon', this.mark('ribbon')]];
+    // The nearest thing not yet found.
+    const next = (): [number, number] | undefined => {
+      const p = torin.sprite;
+      let best: [number, number] | undefined, bd = Infinity;
+      for (const [k, at] of items) {
+        if (found.has(k)) continue;
+        const d = Phaser.Math.Distance.Between(p.x, p.y, at[0], at[1]);
+        if (d < bd) { bd = d; best = at; }
+      }
+      return best;
+    };
+    const check = () => {
+      if (found.size >= 3) this.stopRoam();
+      else this.setObjective(`Search the house (${found.size}/3)`, next);
+    };
     const at = (mark: string) => this.mark(mark);
     const [ox, oy] = at('pot');
     this.addSpot({
-      x: ox, y: oy + 6, r: 26, verb: 'Inspect', label: 'the stew pot', once: true,
+      x: ox, y: oy + 6, r: 26, verb: 'Inspect', label: 'the stew pot', once: true, auto: true,
       use: async () => {
+        sfx('pot');
         await this.lines([
           { text: 'The stew pot hangs where it always hangs. There is only ash in it.' },
-          { who: 'Torin', text: 'You said you’d make stew.' },
+          { who: 'Torin', text: 'You said you’d make stew.', react: 'breath' },
         ], { pan: false });
         found.add('pot'); check();
       },
     });
     const [hx, hy] = at('horse');
     this.addSpot({
-      x: hx, y: hy, r: 22, verb: 'Pick up', label: 'Jory’s horse', once: true, marker: true,
+      x: hx, y: hy, r: 22, verb: 'Pick up', label: 'Jory’s horse', once: true, marker: true, auto: true,
       use: async () => {
-        await this.say({ text: 'Jory’s wooden horse. One leg is his own carving, crooked. He was so proud of that leg.' }, { pan: false });
+        await this.say({ text: 'Jory’s wooden horse. One leg is his own carving, crooked. He was so proud of that leg.', react: 'sigh' }, { pan: false });
         this.take('horse');
         f.horse = true;
         found.add('horse'); check();
@@ -362,9 +391,9 @@ export class FieldScene extends StoryBase {
     });
     const [rx, ry] = at('ribbon');
     this.addSpot({
-      x: rx, y: ry, r: 22, verb: 'Pick up', label: 'Elin’s ribbon', once: true, marker: true,
+      x: rx, y: ry, r: 22, verb: 'Pick up', label: 'Elin’s ribbon', once: true, marker: true, auto: true,
       use: async () => {
-        await this.say({ text: 'Elin’s ribbon. Green. She said green was for growing things. It is the only green left in the house.' }, { pan: false });
+        await this.say({ text: 'Elin’s ribbon. Green. She said green was for growing things. It is the only green left in the house.', react: 'breath' }, { pan: false });
         this.take('ribbon');
         f.ribbon = true;
         found.add('ribbon'); check();
@@ -376,7 +405,7 @@ export class FieldScene extends StoryBase {
       use: () => this.say({ text: 'The bed Jory and Elin shared, and fought over, every single night.' }, { pan: false }),
     });
 
-    await this.roam('Torin', 'Look for them');
+    await this.roam('Torin', 'Search the house (0/3)', next);
 
     // He stops in front of the hearth.
     await this.walkTo(torin, at('kneel'));
@@ -384,7 +413,8 @@ export class FieldScene extends StoryBase {
     await this.wait(700);
     // He goes down on one knee, the ribbon held to his chest.
     torin.sprite.setTexture('torin-kneel', '0').play('torin-kneel');
-    sfx('thud');
+    sfx('pickup');
+    react('Torin', 'sigh');
     await this.wait(1200);
     await this.say({ text: 'He called their names until his voice gave out.' }, { pan: false });
     this.hideBox();
@@ -399,7 +429,7 @@ export class FieldScene extends StoryBase {
     await this.walkTo(obren, [dx - 4, dy - 24]);
     // Torin stays on his knees; he does not turn around.
     await this.lines([
-      { who: 'Obren', text: 'Torin...' },
+      { who: 'Obren', text: 'Torin...', react: 'sigh' },
       { who: 'Leoric', text: 'We went through every house on the row. There’s no one. No one at all.' },
     ]);
     const pick = await this.choose(
@@ -414,13 +444,13 @@ export class FieldScene extends StoryBase {
     }
     if (pick === 0) await this.lines([
       { who: 'Torin', text: 'Help me look again. They could be under— they could be anywhere.' },
-      { who: 'Obren', text: 'All right. All right, brother. We look again.' },
+      { who: 'Obren', text: 'All right. All right, brother. We look again.', react: 'sigh' },
     ]);
     else if (pick === 1) await this.lines([
       { who: 'Torin', text: 'Go. Leave me.' },
-      { who: 'Leoric', text: 'We’ll be just outside. We’re not going anywhere.' },
+      { who: 'Leoric', text: 'We’ll be just outside. We’re not going anywhere.', react: 'hm' },
     ]);
-    else await this.say({ text: 'You hold the ribbon until your hands stop shaking. They don’t.' });
+    else await this.say({ text: 'You hold the ribbon until your hands stop shaking. They don’t.', react: 'breath' });
     this.hideBox();
 
     await this.fadeOut(2400);

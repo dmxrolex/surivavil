@@ -35,6 +35,8 @@ export class StoryScene extends StoryBase {
     }
   }
 
+  protected minimapKey(): string { return 'mine'; }
+
   protected open(x: number, y: number): boolean {
     if (x < 8 || x > 632 || y > 354) return false;
     return y >= this.wallBottom(Math.round(x)) + 4;
@@ -120,8 +122,8 @@ export class StoryScene extends StoryBase {
     const opening: Line[] = [
       { text: 'Titan. Year 412 of the Long Smog. Up there, the sky had been grey for as long as the children could remember.' },
       { text: 'Down here, nine hours into a shift, the dust was at least honest.' },
-      { who: 'Obren', text: 'Torin. Come and look at this. The vein is... humming.' },
-      { who: 'Torin', text: 'Everything hums after nine hours down here, Ob. One more seam, then we go home. Hanna’s making stew.' },
+      { who: 'Obren', text: 'Torin. Come and look at this. The vein is... humming.', react: 'hm' },
+      { react: 'laugh', who: 'Torin', text: 'Everything hums after nine hours down here, Ob. One more seam, then we go home. Hanna’s making stew.' },
       { who: 'Obren', text: 'Just come here. Please.' },
     ];
     await this.lines(opening);
@@ -132,14 +134,14 @@ export class StoryScene extends StoryBase {
     const obren = this.actors.Obren!.sprite;
     this.face(torin, 'down');
     this.addSpot({ x: obren.x, y: obren.y, r: 38, verb: 'Talk to', label: 'Obren', once: true, use: () => this.stopRoam() });
-    await this.roam('Torin', 'Walk over to Obren');
+    await this.roam('Torin', 'Walk over to Obren', [obren.x, obren.y]);
     this.faceToward(torin, obren.x, obren.y);
 
     await this.lines([
-      { who: 'Torin', text: 'All right, all right. What am I looking at?' },
-      { who: 'Leoric', text: 'Ob’s right. That’s not ore. That reads like one of Gorrath Vey’s test sites.' },
+      { who: 'Torin', text: 'All right, all right. What am I looking at?', react: 'sigh' },
+      { react: 'hm', who: 'Leoric', text: 'Ob’s right. That’s not ore. That reads like one of Gorrath Vey’s test sites.' },
       { who: 'Obren', text: 'Vey? The madman building stones to fix the sky?' },
-      { who: 'Leoric', text: 'Hush. ...Do you feel that?' },
+      { who: 'Leoric', text: 'Hush. ...Do you feel that?', react: 'gasp' },
     ]);
 
     await this.quake();
@@ -165,7 +167,7 @@ export class StoryScene extends StoryBase {
     cam.shake(2800, 0.004);
     const debris = this.time.addEvent({ delay: 70, repeat: 70, callback: () => this.dropRock() });
 
-    await this.say({ who: 'Torin', text: 'Down! Everyone down!', auto: 1600 });
+    await this.say({ who: 'Torin', text: 'Down! Everyone down!', auto: 1600, react: 'effort' });
     cam.shake(2200, 0.008);
     sfx('rumble');
     await this.wait(1300);

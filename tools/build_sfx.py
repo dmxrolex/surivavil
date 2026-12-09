@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""
+Builds the game's sound effects into public/sfx/ from public-domain (CC0) recordings.
+
+Every source is listed below with its page, so the sounds can be rebuilt or
+swapped. The script downloads each source once into a cache folder, cuts the
+part we use, trims and fades it, evens out the loudness, and writes a small
+mono MP3 (MP3 plays everywhere, including Safari and phone web views).
+
+Needs: python3 with numpy, ffmpeg, curl.  Run:  python3 tools/build_sfx.py [cache_dir]
+"""
+import os, subprocess, sys, zipfile
+import numpy as np
+
+SR = 44100
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'public', 'sfx')
+CACHE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, '.sfx-cache')
+
+# All CC0. Freesound previews are the site's own encodes of the same CC0 files.
+FS = 'https://cdn.freesound.org/previews/'
+SOURCES = {
+    'step_dirt':  FS + '545/545511_6885527-hq.mp3',    # freesound.org/s/545511  "Steps - Dirt" by kr-sound
+    'step_wood':  FS + '798/798870_3821443-hq.mp3',    # freesound.org/s/798870  "Work boots on wood floor" by Stefan021
+    'ladder':     FS + '767/767343_189858-hq.mp3',     # freesound.org/s/767343  "Climbing Metal Ladder" by DeqstersLab
+    'rumble':     FS + '483/483287_2524442-hq.mp3',    # freesound.org/s/483287  "Long Rumble for Earthquake" by craigsmith
+    'crack':      FS + '222/222521_255863-hq.mp3',     # freesound.org/s/222521  "Cracking Earthquake" by uagadugu
+    'wind':       FS + '481/481141_2524442-hq.mp3',    # freesound.org/s/481141  "Blustery Wind Loop" by craigsmith
+    'cave':       FS + '740/740041_13151007-hq.mp3',   # freesound.org/s/740041  "Cave Ambience" by pointlessperson1
+    'fire':       FS + '459/459392_8031303-hq.mp3',    # freesound.org/s/459392  "FIRE - 2" by SamuelGremaud
+    'pick':       FS + '855/855629_5287430-hq.mp3',    # freesound.org/s/855629  "Garden pickaxe hitting rock" by Sadiquecat
+    'hm_low':     FS + '170/170779_377731-hq.mp3',     # freesound.org/s/170779  "OneHmm-question" by esperar
+    'hm_think':   FS + '394/394231_1847127-hq.mp3',    # freesound.org/s/394231  "Hmm reflexion male voice" by daalvinz
+    'hm_high':    FS + '519/519112_8351379-hq.mp3',    # freesound.org/s/519112  "approving hm" by trimono
+    'sigh':       FS + '569/569568_10443988-hq.mp3',   # freesound.org/s/569568  "Sigh - man" by ValentinPetiteau
+    'gasp':       FS + '344/344416_4986214-hq.mp3',    # freesound.org/s/344416  "Male Gasp 3" by jawbutch
+    'laugh':      FS + '800/800973_5287430-hq.mp3',    # freesound.org/s/800973  "Short laugh" by Sadiquecat
+    'effort':     FS + '803/803168_17274093-hq.mp3',   # freesound.org/s/803168  "Soft Male Vocal Efforts" by salemaudio
+    'paper':      FS + '547/547980_2891553-hq.mp3',    # freesound.org/s/547980  "Paper Unfolding Quickly" by coolernow123
+    'letter':     FS + '698/698199_8455865-hq.mp3',    # freesound.org/s/698199  "Opening and closing a letter" by Aurelon
+    'paper_hands': FS + '693/693923_8455865-hq.mp3',   # freesound.org/s/693923  "Paper in hands" by Aurelon
+    'kenney':     'https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip',  # Kenney "RPG sounds", CC0
+}
+
+# name -> (source, start s, length s, fade-out s, gain to peak dB)
+CUTS = {
+    'step-dirt-1': ('step_dirt', 0.02, 0.42, 0.12, -9), 'step-dirt-2': ('step_dirt', 2.01, 0.5, 0.15, -9),
+    'step-dirt-3': ('step_dirt', 4.00, 0.46, 0.14, -9), 'step-dirt-4': ('step_dirt', 6.01, 0.4, 0.12, -9),
+    'step-wood-1': ('step_wood', 1.74, 0.3, 0.1, -9), 'step-wood-2': ('step_wood', 3.40, 0.28, 0.1, -9),
+    'step-wood-3': ('step_wood', 5.09, 0.26, 0.1, -9), 'step-wood-4': ('step_wood', 6.00, 0.32, 0.1, -9),
+    'step-stone-1': ('kenney:footstep00', 0, 0.25, 0.08, -10), 'step-stone-2': ('kenney:footstep03', 0, 0.27, 0.08, -10),
+    'step-stone-3': ('kenney:footstep05', 0, 0.28, 0.08, -10), 'step-stone-4': ('kenney:footstep07', 0, 0.28, 0.08, -10),
+    'ladder-1': ('ladder', 0.48, 0.34, 0.12, -6), 'ladder-2': ('ladder', 6.85, 0.24, 0.1, -6),
+    'ladder-3': ('ladder', 7.53, 0.3, 0.1, -6), 'ladder-4': ('ladder', 8.61, 0.42, 0.14, -6),
+    'pick-1': ('pick', 0.42, 0.4, 0.2, -7), 'pick-2': ('pick', 2.29, 0.4, 0.2, -7), 'pick-3': ('pick', 4.25, 0.45, 0.22, -7),
+    'rumble': ('rumble', 0.1, 7.5, 2.5, -2), 'crack': ('crack', 0.0, 4.5, 1.5, -4),
+    'hm-low': ('hm_low', 0.0, 0.75, 0.15, -3), 'hm-think': ('hm_think', 0.57, 1.66, 0.3, -3),
+    'hm-high': ('hm_high', 0.29, 0.32, 0.1, -3),
+    'sigh': ('sigh', 1.86, 1.1, 0.35, -4), 'breath': ('sigh', 0.24, 1.32, 0.4, -6),
+    'gasp': ('gasp', 0.2, 0.42, 0.12, -4), 'laugh': ('laugh', 0.03, 0.72, 0.2, -4),
+    'effort-1': ('effort', 5.59, 0.58, 0.2, -5), 'effort-2': ('effort', 3.01, 0.28, 0.1, -5),
+    'paper-1': ('paper', 0.09, 0.27, 0.1, -6), 'paper-2': ('paper', 1.44, 0.26, 0.1, -6),
+    'page': ('kenney:bookFlip1', 0.25, 0.5, 0.15, -8), 'pickup': ('kenney:cloth2', 0.04, 0.38, 0.12, -6),
+    'pot': ('kenney:metalPot1', 0.05, 1.3, 0.5, -8), 'thud': ('kenney:dropLeather', 0, 0.42, 0.15, -3),
+    'click': ('kenney:metalClick', 0, 0.2, 0.08, -14),
+    'letter-open': ('letter', 1.65, 1.6, 0.4, -6), 'letter-close': ('letter', 8.9, 1.7, 0.5, -6),
+    'paper-handle': ('paper_hands', 0.9, 0.78, 0.2, -7),
+}
+# Seamless loops: name -> (source, start s, length s, crossfade s, loudness as RMS dB)
+LOOPS = {
+    'amb-cave': ('cave', 40.0, 24.0, 3.0, -30),
+    'amb-wind': ('wind', 10.0, 32.0, 3.0, -24),
+    'amb-fire': ('fire', 2.0, 24.0, 3.0, -28),
+}
+
+
+def fetch(key):
+    os.makedirs(CACHE, exist_ok=True)
+    url = SOURCES[key]
+    path = os.path.join(CACHE, key + os.path.splitext(url)[1])
+    if not os.path.exists(path):
+        subprocess.run(['curl', '-sL', '--max-time', '120', '-o', path, url], check=True)
+    if key == 'kenney':
+        folder = os.path.join(CACHE, 'kenney')
+        if not os.path.isdir(folder):
+            with zipfile.ZipFile(path) as z:
+                z.extractall(folder)
+        return folder
+    return path
+
+
+def load(src):
+    if src.startswith('kenney:'):
+        folder = fetch('kenney')
+        path = os.path.join(folder, 'OGG', src.split(':')[1] + '.ogg')
+    else:
+        path = fetch(src)
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).copy()
+
+
+def write(name, x, peak_db, rms_db=None):
+    x = x - x.mean()
+    if rms_db is None:
+        x = x * (10 ** (peak_db / 20) / (np.abs(x).max() + 1e-9))
+    else:
+        # Beds are matched by average loudness; rare peaks are squashed softly so nothing clips.
+        x = x * (10 ** (rms_db / 20) / (np.sqrt((x ** 2).mean()) + 1e-9))
+        x = np.tanh(x * 1.2) / 1.2
+    os.makedirs(OUT, exist_ok=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-',
+                    '-ac', '1', '-b:a', '96k', os.path.join(OUT, name + '.mp3')],
+                   input=x.astype(np.float32).tobytes(), check=True)
+
+
+def main():
+    cache = {}
+    get = lambda s: cache.setdefault(s, load(s))
+    for name, (src, start, length, fade, peak) in CUTS.items():
+        x = get(src)[int(start * SR):int((start + length) * SR)].copy()
+        n_in, n_out = int(0.006 * SR), min(len(x), int(fade * SR))
+        x[:n_in] *= np.linspace(0, 1, n_in)
+        x[-n_out:] *= np.linspace(1, 0, n_out) ** 2
+        write(name, x, peak)
+    for name, (src, start, length, xf, peak) in LOOPS.items():
+        x = get(src)
+        a, n, f = int(start * SR), int(length * SR), int(xf * SR)
+        seg = x[a:a + n + f].copy()
+        # Crossfade the tail into the head so the loop has no seam (equal-power curves).
+        t = np.linspace(0, np.pi / 2, f)
+        seg[:f] = seg[:f] * np.sin(t) + seg[n:n + f] * np.cos(t)
+        write(name, seg[:n], 0, rms_db=peak)
+    print('wrote', len(CUTS) + len(LOOPS), 'sounds to', OUT)
+
+
+if __name__ == '__main__':
+    main()

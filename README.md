@@ -3,7 +3,7 @@
 A story-driven, top-down pixel-art action RPG for PC, with farming, crafting and (later) clans and territory war.
 
 - **Plan and decisions:** [ROADMAP.md](ROADMAP.md). Read this first.
-- **Current build:** Phase 1 (loading screen → title → the Eight Lands → Story Mode prologue opening).
+- **Current build:** Phase 2 (the whole prologue is playable: the mine, the tunnel, the burned village, Torin's house).
 
 ## Run it
 
@@ -28,9 +28,19 @@ To look at the characters up close while the dev server runs: http://localhost:5
 | Any key / click | Next land, begin story |
 | W A S D / arrow keys | Walk (when Torin is yours to move) |
 | Space / Enter / click | Continue dialogue |
-| E (or Space) | Inspect, read, pick up or talk when close to something |
+| E (or Space) | Talk, or inspect something optional, when close to it (things Torin recognises he notices on his own) |
 | Up / Down, then E | Pick an answer when you have a choice |
 | Esc | Skip the Eight Lands intro; open the Modes menu in Story Mode |
+
+While you walk, the card at the top left says what to do next. A green pin marks the place (an arrow at the screen edge when it is out of view), the small green arrow over a head is Torin, and the minimap is at the top right.
+
+## Sound
+
+Footsteps, reactions, paper, the ladder and the ambient beds are real recordings (CC0, from Freesound and Kenney's RPG Audio), cut and levelled by `tools/build_sfx.py` into `public/sfx`. Talking is a soft synthesized babble. To rebuild the sounds you need Python 3 with numpy, and ffmpeg:
+
+```bash
+python3 tools/build_sfx.py
+```
 
 ## How the code is laid out
 
