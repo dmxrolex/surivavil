@@ -1,0 +1,218 @@
+/* UI rules: flat colours, rounded shapes, one clean font. No gradients, no neon. */
+:root {
+  --night: #16181c;
+  --card: rgba(24, 26, 31, 0.92);
+  --card-solid: #1c1f24;
+  --line: rgba(239, 230, 210, 0.1);
+  --text: #efe6d2;
+  --muted: #a39d90;
+  --faint: #6f6a61;
+  --accent: #8fae68;
+  --cream: #efe6d2;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  background: #0b0c0e;
+  overflow: hidden;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* A 16:9 stage that always fits the window. Game and UI share it exactly. */
+#stage {
+  position: fixed; inset: 0; margin: auto;
+  width: min(100vw, 177.7778vh);
+  height: min(100vh, 56.25vw);
+  container-type: size;
+  background: var(--night);
+}
+#game, #ui { position: absolute; inset: 0; }
+#game canvas { display: block; }
+#ui { pointer-events: none; font-size: 1.25cqw; }
+#ui .interactive, #ui button { pointer-events: auto; }
+
+.fade { transition: opacity 420ms ease, transform 420ms ease; }
+.hidden { opacity: 0; }
+.lift { transform: translateY(0.6em); }
+
+/* Loading */
+.loading {
+  position: absolute; left: 50%; top: 66%;
+  transform: translateX(-50%);
+  width: 22em; text-align: center;
+}
+.progress {
+  height: 0.42em; border-radius: 1em;
+  background: rgba(239, 230, 210, 0.1);
+  overflow: hidden;
+}
+.progress > div {
+  height: 100%; width: 0%;
+  border-radius: 1em;
+  background: var(--cream);
+  transition: width 200ms linear;
+}
+.loading .meta {
+  display: flex; justify-content: space-between;
+  margin-top: 0.8em; font-size: 0.72em;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint);
+}
+.loading .lore {
+  margin-top: 1.6em; font-size: 0.92em; line-height: 1.5;
+  color: var(--muted); min-height: 3em;
+}
+
+/* Title */
+.subtitle {
+  position: absolute; left: 0; right: 0; top: 27.5%;
+  text-align: center; font-size: 0.95em; font-weight: 500;
+  letter-spacing: 0.6em; text-transform: uppercase; color: var(--muted);
+  padding-left: 0.6em;
+}
+.prompt {
+  position: absolute; left: 50%; bottom: 6.5%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.6em;
+  padding: 0.7em 1.3em; border-radius: 2em;
+  background: var(--card); border: 1px solid var(--line);
+  font-size: 0.9em; font-weight: 500; white-space: nowrap;
+}
+.key {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.9em; height: 1.6em; padding: 0 0.45em;
+  border-radius: 0.45em; background: rgba(239, 230, 210, 0.12);
+  font-size: 0.78em; font-weight: 600; color: var(--text);
+}
+.pulse { animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+
+/* The Eight Lands card */
+.land-card {
+  position: absolute; right: 6%; top: 50%;
+  transform: translateY(-50%);
+  width: 21em; padding: 1.5em 1.6em 1.3em;
+  border-radius: 1.4em; background: var(--card); border: 1px solid var(--line);
+}
+.land-card .eyebrow {
+  font-size: 0.68em; font-weight: 600; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--faint);
+}
+.land-card h2 { margin-top: 0.35em; font-size: 1.75em; font-weight: 700; letter-spacing: -0.01em; }
+.land-card .epithet { margin-top: 0.15em; font-size: 0.95em; color: var(--muted); }
+.land-card p { margin-top: 1em; font-size: 0.88em; line-height: 1.55; color: #cfc7b6; }
+.chips { display: flex; gap: 0.45em; margin-top: 1.1em; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.35em 0.75em; border-radius: 2em;
+  background: rgba(239, 230, 210, 0.08); font-size: 0.74em; color: #d6cebd;
+}
+.swatch { width: 0.8em; height: 0.8em; border-radius: 0.25em; }
+.dots { display: flex; gap: 0.35em; margin-top: 1.3em; }
+.dots span { width: 0.42em; height: 0.42em; border-radius: 1em; background: rgba(239, 230, 210, 0.16); transition: all 300ms ease; }
+.dots span.on { width: 1.3em; background: var(--cream); }
+.skip {
+  position: absolute; right: 2.2%; top: 3.5%;
+  padding: 0.5em 1em; border-radius: 2em; border: 1px solid var(--line);
+  background: var(--card); color: var(--muted);
+  font: inherit; font-size: 0.78em; font-weight: 500; cursor: pointer;
+}
+.skip:hover { color: var(--text); }
+
+/* Story HUD */
+.hud {
+  position: absolute; left: 2.2%; right: 2.2%; top: 3.5%;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 0.55em;
+  padding: 0.5em 1em; border-radius: 2em;
+  background: var(--card); border: 1px solid var(--line);
+  font-size: 0.78em; font-weight: 500; color: #d6cebd;
+}
+.pill .dot { width: 0.5em; height: 0.5em; border-radius: 1em; background: var(--accent); }
+
+.chapter {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.chapter .eyebrow { font-size: 0.8em; font-weight: 600; letter-spacing: 0.4em; text-transform: uppercase; color: var(--faint); padding-left: 0.4em; }
+.chapter h1 { margin-top: 0.5em; font-size: 2.6em; font-weight: 600; letter-spacing: -0.01em; }
+.chapter .rule { width: 2.4em; height: 0.18em; border-radius: 1em; background: var(--accent); margin-top: 1.1em; }
+
+.dialogue {
+  position: absolute; left: 50%; bottom: 5%;
+  transform: translateX(-50%);
+  width: 46em; min-height: 6.4em;
+  padding: 1.1em 1.4em 1.2em;
+  border-radius: 1.3em; background: var(--card); border: 1px solid var(--line);
+  cursor: pointer;
+}
+.dialogue .who {
+  display: inline-block; margin-bottom: 0.5em;
+  padding: 0.2em 0.7em; border-radius: 2em;
+  font-size: 0.72em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  background: rgba(239, 230, 210, 0.08);
+}
+.dialogue .text { font-size: 1em; line-height: 1.55; min-height: 3.1em; }
+.dialogue .text.narration { color: #d6cebd; font-style: italic; }
+.dialogue .next {
+  position: absolute; right: 1.2em; bottom: 0.9em;
+  font-size: 0.7em; color: var(--faint); display: flex; align-items: center; gap: 0.5em;
+}
+
+.caption {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 0 20%;
+  font-size: 1.45em; font-weight: 400; line-height: 1.5; color: #d6cebd;
+}
+
+/* Menus: iOS-style grouped lists */
+.scrim { position: absolute; inset: 0; background: rgba(11, 12, 14, 0.62); pointer-events: auto; }
+.sheet {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 25em; padding: 1.4em; border-radius: 1.6em;
+  background: var(--card-solid); border: 1px solid var(--line);
+  pointer-events: auto;
+}
+.sheet h3 { font-size: 1.3em; font-weight: 700; padding: 0 0.2em; }
+.sheet .sub { font-size: 0.8em; color: var(--muted); padding: 0.3em 0.25em 0; }
+.group { margin-top: 1em; border-radius: 1em; background: rgba(239, 230, 210, 0.05); overflow: hidden; }
+.row {
+  display: flex; align-items: center; gap: 0.8em;
+  width: 100%; padding: 0.85em 1em;
+  border: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: 0.92em; text-align: left; cursor: pointer;
+}
+.row + .row { border-top: 1px solid var(--line); }
+.row:hover:not(.locked) { background: rgba(239, 230, 210, 0.05); }
+.row .icon {
+  width: 1.9em; height: 1.9em; border-radius: 0.55em;
+  display: flex; align-items: center; justify-content: center; flex: none;
+}
+.row .icon svg { width: 1.05em; height: 1.05em; }
+.row .label { flex: 1; }
+.row .label small { display: block; font-size: 0.78em; color: var(--muted); margin-top: 0.15em; }
+.row .trail { color: var(--faint); display: flex; }
+.row .trail svg { width: 1em; height: 1em; }
+.row.locked { cursor: default; }
+.row.locked .label { color: var(--muted); }
+
+.end-card { text-align: center; }
+.end-card h3 { margin-top: 0.2em; }
+.end-card p { margin-top: 0.6em; font-size: 0.88em; line-height: 1.55; color: var(--muted); }
+.buttons { display: flex; gap: 0.6em; margin-top: 1.3em; }
+.btn {
+  flex: 1; padding: 0.8em 1em; border-radius: 0.9em; border: 0;
+  font: inherit; font-size: 0.9em; font-weight: 600; cursor: pointer;
+  background: rgba(239, 230, 210, 0.08); color: var(--text);
+}
+.btn.primary { background: var(--cream); color: #1c1f24; }
+.btn:hover { filter: brightness(1.08); }
