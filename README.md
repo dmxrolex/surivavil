@@ -26,7 +26,8 @@ To look at the characters up close while the dev server runs: http://localhost:5
 | Key | Action |
 |---|---|
 | Any key / click | Next land, begin story |
-| Space / Enter / click | Continue dialogue |
+| W A S D / arrow keys | Walk (when Torin is yours to move) |
+| Space / Enter / click | Continue dialogue, talk when close to someone |
 | Esc | Skip the Eight Lands intro; open the Modes menu in Story Mode |
 
 ## How the code is laid out

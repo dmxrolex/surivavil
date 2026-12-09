@@ -190,10 +190,11 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - **Done when:** you run `npm run dev` and see the whole sequence without errors.
 
 ### Phase 2: Prologue playable
-- [ ] Player movement (8-direction, WASD), camera follow, collision
+- [x] Player movement (WASD or arrows, 8-way movement with 4 facings), 6-frame walk cycle drawn from the puppet, camera follow, collision with props and people
+- [x] First playable beat: walk Torin over to Obren and press Space to talk
 - [ ] Tile map system (16 px) and the first maps: mine tunnel, climb out, ruined village
 - [ ] Interaction (E): inspect objects, read notes
-- [ ] Dialogue box system (rounded cards, portraits, typewriter, choices)
+- [ ] Dialogue box system (rounded cards, portraits, typewriter, choices). Box, portraits and typewriter done; choices still to come
 - [ ] Scripted cutscenes (camera pans, character walks, fades)
 - [ ] The ruined home scene and the jump to "One year later"
 - [ ] Ambient sound and music hooks

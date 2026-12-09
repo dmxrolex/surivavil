@@ -28,31 +28,37 @@ interface Spec {
   hairStyle: 'short' | 'curly' | 'slick';
   beard: 'none' | 'short' | 'full';
   browRows: number;
-  clothes: 'tunic' | 'suspenders' | 'apron';
+  clothes: 'tunic' | 'vest' | 'apron';
+  /** Torin's scarf. */
+  scarf?: Ramp;
+  /** Obren's open vest. */
+  vest?: Ramp;
   cloth: Ramp;
   goggles?: boolean;
 }
 
 export const PORTRAITS: Record<'torin' | 'obren' | 'leoric', Spec> = {
   torin: {
-    W: 20, chinW: 9, eyes: '#6d93ad', hairStyle: 'short', beard: 'short', browRows: 2, clothes: 'tunic',
-    skin: ['#ecc4a0', '#d6a47e', '#b07c5e', '#83574a'],
-    hair: ['#7a5640', '#563c2c', '#3a281f', '#251a16'],
-    beardRamp: ['#6e4e3a', '#523828', '#3a281f', '#271b16'],
-    cloth: ['#8aa1b0', '#6a8292', '#506676', '#3a4b59'],
+    W: 20, chinW: 9, eyes: '#6f9bb5', hairStyle: 'short', beard: 'none', browRows: 2, clothes: 'tunic',
+    skin: ['#f3cda6', '#dca47c', '#b5715a', '#7f4841'],
+    hair: ['#93623f', '#62402b', '#422821', '#2a181a'],
+    beardRamp: ['#7a5236', '#583a28', '#3d2620', '#28181a'],
+    cloth: ['#7fa8b2', '#567f8f', '#3c5d70', '#283f52'],
+    scarf: ['#d8744f', '#ae473b', '#7d3034', '#511f29'],
   },
   obren: {
-    W: 22, chinW: 12, eyes: '#8a6a3e', hairStyle: 'curly', beard: 'full', browRows: 3, clothes: 'suspenders',
-    skin: ['#dfac86', '#c38b68', '#9c684f', '#734a3d'],
-    hair: ['#d08a52', '#a65e36', '#7b4127', '#542b1d'],
-    beardRamp: ['#b5703f', '#8d4d2c', '#673420', '#452318'],
-    cloth: ['#d0b067', '#ae8f4a', '#8a6e39', '#65512d'],
+    W: 22, chinW: 12, eyes: '#9a7a46', hairStyle: 'curly', beard: 'full', browRows: 3, clothes: 'vest',
+    skin: ['#e6b08a', '#c88c69', '#9e6650', '#6e4139'],
+    hair: ['#e0915a', '#b5643a', '#86412a', '#56281e'],
+    beardRamp: ['#c97a48', '#9c5131', '#723624', '#4a211a'],
+    cloth: ['#ece0c6', '#cdbb98', '#a08f70', '#6f604c'],
+    vest: ['#8c9a5e', '#69774a', '#4c5838', '#323b28'],
   },
   leoric: {
-    W: 18, chinW: 7, eyes: '#7fa477', hairStyle: 'slick', beard: 'none', browRows: 2, clothes: 'apron',
-    skin: ['#f5d9bc', '#e0b796', '#bd8e70', '#916453'],
-    hair: ['#5c5966', '#3b3944', '#272630', '#1a1920'],
-    cloth: ['#7b9073', '#5d7158', '#475744', '#344033'],
+    W: 18, chinW: 7, eyes: '#86ad7c', hairStyle: 'slick', beard: 'none', browRows: 2, clothes: 'apron',
+    skin: ['#f6dcbf', '#e2b896', '#bb8b6e', '#8a5c4e'],
+    hair: ['#5e5b6a', '#3d3b47', '#292833', '#1a1921'],
+    cloth: ['#8ea283', '#6a7f63', '#4f604b', '#384436'],
     goggles: true,
   },
 };
@@ -170,7 +176,7 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     }
 
   // Collars.
-  if (spec.clothes === 'tunic' || spec.clothes === 'suspenders') {
+  if (spec.clothes === 'tunic' || spec.clothes === 'vest') {
     for (let y = 80; y < 94; y++) {
       const v = Math.max(0, Math.round((94 - y) * 0.75));
       for (let x = CX - v; x <= CX + v; x++) p.set(x, y, x > CX + 2 ? skin[2] : skin[1]);
@@ -186,10 +192,43 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     }
     p.rect(CX - 8, 93, 6, 5, '#c4a86c'); p.rect(CX - 7, 94, 4, 3, '#7a5639'); p.set(CX - 8, 93, '#e2cf9c');
   }
-  if (spec.clothes === 'suspenders') {
-    for (const sx of [CX - 17, CX + 14]) for (let y = 82; y < PORTRAIT; y++) {
-      const x = sx + Math.round((y - 82) * (sx < CX ? -0.2 : 0.2));
-      p.set(x, y, '#6e5038'); p.set(x + 1, y, '#5e4430'); p.set(x + 2, y, '#45311f');
+  if (spec.scarf) {
+    // A thick knitted scarf round the neck, knotted on his left with the tail hanging down.
+    const [sHi, sBase, sShade, sDeep] = spec.scarf;
+    for (let y = 74; y <= 86; y++) {
+      const half = 15 + Math.round(Math.sin(((y - 74) / 12) * Math.PI) * 3);
+      for (let x = CX - half; x <= CX + half; x++) {
+        const f = (x - CX) / half;
+        const top = y < 77, bottom = y > 83;
+        let c = f < -0.45 ? sHi : f > 0.5 ? sShade : sBase;
+        if (top && f < 0.3) c = sHi;
+        if (bottom) c = f > -0.2 ? sDeep : sShade;
+        if ((x + y * 2) % 9 === 0 && !top) c = f > 0.3 ? sDeep : sShade; // knit ridges
+        p.set(x, y, c);
+      }
+    }
+    for (let y = 84; y < PORTRAIT; y++) {
+      const x0 = CX + 6 + Math.floor((y - 84) / 5);
+      for (let i = 0; i < 7; i++) p.set(x0 + i, y, i < 2 ? sBase : i > 4 ? sDeep : sShade);
+    }
+    for (let y = 82; y <= 89; y++) for (let x = CX + 5; x <= CX + 13; x++) {
+      if ((x - CX - 9) ** 2 / 20 + (y - 85.5) ** 2 / 12 > 1) continue;
+      p.set(x, y, x < CX + 8 && y < 86 ? sHi : y > 87 ? sShade : sBase);
+    }
+  }
+  if (spec.vest) {
+    // Open vest over the shirt: two panels with a lit edge on the left one.
+    const [vHi, vBase, vShade, vDeep] = spec.vest;
+    for (let y = 82; y < PORTRAIT; y++) {
+      const half = Math.min(49, 18 + (y - 80) * 2.4);
+      const edge = 12 + Math.floor((y - 82) / 3);
+      for (let x = Math.round(CX - half); x <= Math.round(CX + half); x++) {
+        const dx = x - CX;
+        if (Math.abs(dx) < edge) continue;
+        let c = dx < 0 ? (dx > -edge - 2 ? vHi : vBase) : dx < edge + 2 ? vShade : vDeep;
+        if (dx < -half + 4) c = vShade;
+        p.set(x, y, c);
+      }
     }
   }
   if (spec.clothes === 'apron') {

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { clearUI, el, ICON, mount, sheet, unmount } from '../ui/ui';
+import { DIRS, WALK_FRAMES, type Dir } from '../art/cast';
 
 type Speaker = 'Torin' | 'Obren' | 'Leoric';
 interface Line { who?: Speaker; text: string; auto?: number }
@@ -11,6 +12,10 @@ const ZOOM = 2;
 const BOX = { x: 150, y: 252, w: 484, h: 104 };
 const PORTRAIT_POS = { x: 2, y: 360 };
 const PLATE = { x: 16, y: 330, w: 108, h: 24 };
+
+/** Walking speed in world pixels per second, and how close Torin must be to talk. */
+const WALK_SPEED = 64;
+const TALK_RANGE = 38;
 
 /**
  * Story Mode. Right now it holds the opening of the Prologue:
@@ -37,6 +42,17 @@ export class StoryScene extends Phaser.Scene {
   private menuOpen = false;
   private closeMenu?: () => void;
   private quaking = false;
+
+  // Walking.
+  private control = false;
+  private facing: Dir = 'down';
+  private keys!: Record<'up' | 'down' | 'left' | 'right', Phaser.Input.Keyboard.Key[]>;
+  private blocks: Phaser.Geom.Rectangle[] = [];
+  private wallBottom: (x: number) => number = () => 130;
+  private hint?: HTMLElement;
+  private nearObren = false;
+  private onTalk?: () => void;
+
   private onKey = (e: KeyboardEvent) => {
     if (e.code === 'Escape') { e.preventDefault(); this.toggleMenu(); }
   };
@@ -50,6 +66,9 @@ export class StoryScene extends Phaser.Scene {
     this.lanterns = [];
     this.dust = [];
     this.speaking = null;
+    this.control = false;
+    this.nearObren = false;
+    this.onTalk = undefined;
 
     // Two cameras: the world camera zooms and shakes; the UI camera stays still.
     this.world = this.add.layer();
@@ -72,7 +91,17 @@ export class StoryScene extends Phaser.Scene {
       this.nameEl = undefined;
     });
 
-    const next = () => { if (!this.menuOpen) this.advance?.(); };
+    const kb = this.input.keyboard!;
+    const K = Phaser.Input.Keyboard.KeyCodes;
+    this.keys = {
+      up: [kb.addKey(K.UP), kb.addKey(K.W)], down: [kb.addKey(K.DOWN), kb.addKey(K.S)],
+      left: [kb.addKey(K.LEFT), kb.addKey(K.A)], right: [kb.addKey(K.RIGHT), kb.addKey(K.D)],
+    };
+    const next = () => {
+      if (this.menuOpen) return;
+      if (this.control) { if (this.nearObren) this.onTalk?.(); return; }
+      this.advance?.();
+    };
     this.input.keyboard!.on('keydown-SPACE', next);
     this.input.keyboard!.on('keydown-ENTER', next);
     this.input.on('pointerdown', next);
@@ -81,6 +110,7 @@ export class StoryScene extends Phaser.Scene {
   }
 
   update(t: number, dt: number): void {
+    if (this.control && !this.menuOpen) this.walk(dt);
     for (const d of this.dust) {
       d.img.y -= dt * d.speed;
       if (d.img.y < 30) d.img.y = 350;
@@ -96,7 +126,8 @@ export class StoryScene extends Phaser.Scene {
   // ---------- The scene ----------
 
   private buildScene(): void {
-    const { posts, glints } = this.registry.get('mine') as { posts: number[]; glints: [number, number][] };
+    const { posts, glints, wallBottom } = this.registry.get('mine') as { posts: number[]; glints: [number, number][]; wallBottom: (x: number) => number };
+    this.wallBottom = wallBottom;
     this.w(this.add.image(0, 0, 'mine').setOrigin(0).setDepth(-1000));
 
     for (const px of posts) {
@@ -122,11 +153,20 @@ export class StoryScene extends Phaser.Scene {
       });
     }
 
-    this.w(this.add.image(468, 272, 'cart').setOrigin(0).setDepth(302));
-    this.w(this.add.image(548, 132, 'crate').setOrigin(0).setDepth(152));
-    this.w(this.add.image(560, 146, 'crate').setOrigin(0).setDepth(166));
-    this.w(this.add.image(538, 152, 'sack').setOrigin(0).setDepth(168));
-    this.w(this.add.image(180, 198, 'bench').setOrigin(0).setDepth(228));
+    const solid = (img: Phaser.GameObjects.Image, top = 6) => {
+      // Only the lower part of a prop blocks feet, so Torin can stand just behind it.
+      this.blocks.push(new Phaser.Geom.Rectangle(img.x + 1, img.y + top, img.width - 2, img.height - top));
+      return img;
+    };
+    this.blocks = [];
+    solid(this.w(this.add.image(468, 272, 'cart').setOrigin(0).setDepth(302)), 10);
+    solid(this.w(this.add.image(548, 132, 'crate').setOrigin(0).setDepth(152)));
+    solid(this.w(this.add.image(560, 146, 'crate').setOrigin(0).setDepth(166)));
+    solid(this.w(this.add.image(538, 152, 'sack').setOrigin(0).setDepth(168)));
+    solid(this.w(this.add.image(180, 198, 'bench').setOrigin(0).setDepth(228)), 8);
+    this.blocks.push(new Phaser.Geom.Rectangle(431, 126, 43, 16)); // coal heap
+    this.blocks.push(new Phaser.Geom.Rectangle(200, 204, 24, 12)); // Leoric
+    this.blocks.push(new Phaser.Geom.Rectangle(302, 204, 33, 13)); // Obren
 
     const leoric = this.w(this.add.sprite(212, 214, 'leoric', '1').setOrigin(0.5, 1).setDepth(214));
     leoric.play('leoric-work');
@@ -134,8 +174,8 @@ export class StoryScene extends Phaser.Scene {
     obren.play('obren-idle');
     const torin = this.w(this.add.sprite(404, 152, 'torin', '0').setOrigin(0.5, 1).setDepth(152));
     torin.play('torin-mine');
-    torin.on('animationupdate', (_a: unknown, frame: Phaser.Animations.AnimationFrame) => {
-      if (frame.textureFrame === '1') this.chips(404, 106);
+    torin.on('animationupdate', (a: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
+      if (a.key === 'torin-mine' && frame.textureFrame === '1') this.chips(404, 106);
     });
     this.cast = { Torin: torin, Obren: obren, Leoric: leoric };
 
@@ -159,6 +199,7 @@ export class StoryScene extends Phaser.Scene {
   /** Moves the camera so the speaker sits in the open space above the dialogue box. */
   private focus(who: Speaker, ms = 900): void {
     const s = this.cast[who];
+    this.cameras.main.stopFollow();
     this.cameras.main.pan(s.x, s.y + 10, ms, 'Sine.easeInOut', true);
   }
 
@@ -318,11 +359,21 @@ export class StoryScene extends Phaser.Scene {
       { text: 'Down here, nine hours into a shift, the dust was at least honest.' },
       { who: 'Obren', text: 'Torin. Come and look at this. The vein is... humming.' },
       { who: 'Torin', text: 'Everything hums after nine hours down here, Ob. One more seam, then we go home. Hanna’s making stew.' },
+      { who: 'Obren', text: 'Just come here. Please.' },
+    ];
+    for (const line of opening) await this.say(line);
+
+    // The player walks Torin over to Obren.
+    this.hideBox();
+    await this.walkToObren();
+
+    const rest: Line[] = [
+      { who: 'Torin', text: 'All right, all right. What am I looking at?' },
       { who: 'Leoric', text: 'Ob’s right. That’s not ore. That reads like one of Gorrath Vey’s test sites.' },
       { who: 'Obren', text: 'Vey? The madman building stones to fix the sky?' },
       { who: 'Leoric', text: 'Hush. ...Do you feel that?' },
     ];
-    for (const line of opening) await this.say(line);
+    for (const line of rest) await this.say(line);
 
     await this.quake();
 
@@ -334,7 +385,7 @@ export class StoryScene extends Phaser.Scene {
 
   private async quake(): Promise<void> {
     this.quaking = true;
-    this.cast.Torin.stop().setFrame('3');
+    this.cast.Torin.stop().setTexture('torin-walk', String(WALK_FRAMES * DIRS.length + DIRS.indexOf('down')));
     this.cast.Obren.stop().setFrame('3');
     this.cast.Leoric.stop().setFrame('1');
     this.lanterns.forEach((l) => l.play('lantern-swing'));
@@ -369,6 +420,78 @@ export class StoryScene extends Phaser.Scene {
       const d = this.w(this.add.image(x, 22, 'dust').setAlpha(0.6).setDepth(960));
       this.tweens.add({ targets: d, y: 60 + Math.random() * 120, alpha: 0, duration: 1400, onComplete: () => d.destroy() });
     }
+  }
+
+  // ---------- Walking ----------
+
+  /** Hands Torin to the player until they walk up to Obren and talk to him. */
+  private walkToObren(): Promise<void> {
+    const torin = this.cast.Torin;
+    torin.stop();
+    this.face('down');
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    cam.startFollow(torin, true, 0.12, 0.12, 0, 14);
+    this.hint = mount(el('div', 'hint',
+      '<span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> or arrows to walk' +
+      '<span class="sep"></span>Walk over to Obren'), false);
+    this.control = true;
+    return new Promise((resolve) => {
+      this.onTalk = () => {
+        this.control = false;
+        this.onTalk = undefined;
+        this.hint?.remove();
+        this.hint = undefined;
+        this.nearObren = false;
+        torin.stop();
+        // Turn to face Obren.
+        const dx = this.cast.Obren.x - torin.x, dy = this.cast.Obren.y - torin.y;
+        this.face(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down');
+        resolve();
+      };
+    });
+  }
+
+  private face(d: Dir): void {
+    this.facing = d;
+    this.cast.Torin.setTexture('torin-walk', String(WALK_FRAMES * DIRS.length + DIRS.indexOf(d)));
+  }
+
+  private walk(dt: number): void {
+    const torin = this.cast.Torin;
+    const held = (k: Phaser.Input.Keyboard.Key[]) => k.some((x) => x.isDown);
+    let vx = (held(this.keys.right) ? 1 : 0) - (held(this.keys.left) ? 1 : 0);
+    let vy = (held(this.keys.down) ? 1 : 0) - (held(this.keys.up) ? 1 : 0);
+    if (vx || vy) {
+      const l = Math.hypot(vx, vy);
+      vx /= l; vy /= l;
+      const step = (WALK_SPEED * dt) / 1000;
+      const nx = torin.x + vx * step, ny = torin.y + vy * step;
+      if (this.free(nx, torin.y)) torin.x = nx;
+      if (this.free(torin.x, ny)) torin.y = ny;
+      const d: Dir = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'left' : 'right') : vy < 0 ? 'up' : 'down';
+      if (d !== this.facing || !torin.anims.isPlaying) { this.facing = d; torin.play(`torin-walk-${d}`, true); }
+    } else if (torin.anims.isPlaying) {
+      torin.stop();
+      this.face(this.facing);
+    }
+    torin.setDepth(torin.y);
+
+    const near = Phaser.Math.Distance.Between(torin.x, torin.y, this.cast.Obren.x, this.cast.Obren.y) < TALK_RANGE;
+    if (near !== this.nearObren && this.hint) {
+      this.nearObren = near;
+      this.hint.innerHTML = near
+        ? '<span class="key">Space</span> Talk to Obren'
+        : '<span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> or arrows to walk<span class="sep"></span>Walk over to Obren';
+    }
+  }
+
+  /** Is there room for Torin's feet at this spot? */
+  private free(x: number, y: number): boolean {
+    const foot = new Phaser.Geom.Rectangle(x - 6, y - 4, 12, 5);
+    if (foot.left < 8 || foot.right > 632 || foot.bottom > 354) return false;
+    if (foot.top < this.wallBottom(Math.round(x)) + 4) return false;
+    return !this.blocks.some((b) => Phaser.Geom.Intersects.RectangleToRectangle(foot, b));
   }
 
   // ---------- Helpers ----------

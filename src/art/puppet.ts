@@ -79,6 +79,8 @@ export class Model {
   mats: Mat[] = [];
   private matIndex = new Map<string, number>();
   private groupIndex = new Map<string, number>();
+  /** Close-up surface detail (hair strands, curls), used only when drawn large. */
+  textures = new Map<number, (p: V, n: V) => number>();
   /** Face and detail stamps, placed after shading. */
   stamps: { at: V; rows: string[]; key: Record<string, string>; ax: number; ay: number; normal?: V }[] = [];
 
@@ -139,6 +141,13 @@ export class Model {
     return this;
   }
 
+  /** Adds close-up surface detail to a material: returns a light offset for a surface point. */
+  texture(mat: string, fn: (p: V, n: V) => number): this {
+    const m = this.matIndex.get(mat);
+    if (m !== undefined) this.textures.set(m, fn);
+    return this;
+  }
+
   /** A small hand-made pixel grid pinned to a 3D point (eyes, mouths, buckles). */
   stamp(point: V, rows: string[], key: Record<string, string>, normal?: V): this {
     const ax = Math.floor(rows[0].length / 2), ay = Math.floor(rows.length / 2);
@@ -157,6 +166,8 @@ export interface View {
   yaw: number;
   /** Camera tilt down, radians. */
   pitch?: number;
+  /** Pixels per model unit (1 for world sprites, larger for portraits). */
+  scale?: number;
 }
 
 const INK = '#16110f';
@@ -164,6 +175,7 @@ const LIGHT = norm([-0.55, 0.85, 0.5]);
 
 export function render(model: Model, view: View): PixelCanvas {
   const { w, h, ox, oy, yaw } = view;
+  const scale = view.scale ?? 1;
   const pitch = view.pitch ?? 0.52;
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   // Camera in model space (we rotate the camera instead of the model).
@@ -216,7 +228,7 @@ export function render(model: Model, view: View): PixelCanvas {
 
   for (let py = 0; py < h; py++)
     for (let px = 0; px < w; px++) {
-      const sx = px + 0.5 - ox, sy = oy - (py + 0.5);
+      const sx = (px + 0.5 - ox) / scale, sy = (oy - (py + 0.5)) / scale;
       const origin = add(add(mul(R, sx), mul(U, sy)), mul(toCam, FAR));
       // Intersect the bounding sphere first.
       const oc = sub(origin, bc);
@@ -245,6 +257,8 @@ export function render(model: Model, view: View): PixelCanvas {
       const lam = dot(n, L);
       const facing = dot(n, toCam);
       let v = lam * 0.72 + 0.28 + (model.mats[m].bias ?? 0);
+      const tex = scale >= 2 ? model.textures.get(m) : undefined;
+      if (tex) v += tex(p, n);
       // Edges turning away from the camera darken a little: gives volume without pillow shading.
       if (facing < 0.25) v -= 0.12;
       const k = py * w + px;
@@ -282,7 +296,7 @@ export function render(model: Model, view: View): PixelCanvas {
         if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
         const j = ny * w + nx;
         if (fixed[j] < 0 || groupOf[j] === groupOf[k]) continue;
-        if (depth[k] - depth[j] > 1.6) {
+        if (depth[k] - depth[j] > 1.6 && (scale < 2 || depth[k] - depth[j] > 2.4)) {
           const ramp = model.mats[matOf[k]].ramp;
           p.set(x, y, mix(ramp[3], INK, 0.35));
           break;
@@ -291,7 +305,7 @@ export function render(model: Model, view: View): PixelCanvas {
     }
 
   // Stamps (faces, buckles), only when their surface faces the camera.
-  const project = (q: V): [number, number] => [ox + dot(q, R), oy - dot(q, U)];
+  const project = (q: V): [number, number] => [ox + dot(q, R) * scale, oy - dot(q, U) * scale];
   for (const s of model.stamps) {
     if (s.normal && dot(s.normal, toCam) < 0.15) continue;
     const [sx, sy] = project(s.at);
@@ -423,5 +437,52 @@ export function pose(b: Build, ps: Pose): Rig {
     hips, chest, head,
     shoulder: [aR.sh, aL.sh], elbow: [aR.el, aL.el], hand: [aR.hand, aL.hand], foreDir: [aR.d2, aL.d2],
     hip: [lR.hp, lL.hp], knee: [lR.kn, lL.kn], ankle: [lR.an, lL.an],
+  };
+}
+
+/** Where a model-space point lands on screen for a view (to frame portraits). */
+export function screenOf(q: V, view: Omit<View, 'w' | 'h'>): [number, number] {
+  const pitch = view.pitch ?? 0.52;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const U = rotY([0, cp, -sp], -view.yaw);
+  const R = rotY([1, 0, 0], -view.yaw);
+  const sc = view.scale ?? 1;
+  return [view.ox + dot(q, R) * sc, view.oy - dot(q, U) * sc];
+}
+
+/** Hash for close-up textures. */
+export function hash3(x: number, y: number, z: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) & 0xffff) / 0xffff;
+}
+
+/** Hair clumps fanning out around an axis: a lit edge and a dark parting per clump. */
+export function strands(head: Frame, crown: V, width: number): (p: V) => number {
+  return (p) => {
+    const q = sub(p, crown);
+    const a = Math.atan2(dot(q, head.r), dot(q, head.f)) + dot(q, head.u) * 0.04;
+    const k = a / width;
+    const i = Math.floor(k);
+    const u = k - i + (hash3(i, 7, 1) - 0.5) * 0.25;
+    if (u < 0.22) return 0.13;
+    if (u > 0.86) return -0.2;
+    return 0;
+  };
+}
+
+/** Curls: a jittered 3D grid of little balls, lit on the upper left, dark between them. */
+export function curls(cell: number): (p: V, n: V) => number {
+  return (p) => {
+    const gx = Math.floor(p[0] / cell), gy = Math.floor(p[1] / cell), gz = Math.floor(p[2] / cell);
+    let best = 1e9, second = 1e9, bc: V = [0, 0, 0];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+      const c: V = [(gx + i + hash3(gx + i, gy + j, gz + k)) * cell, (gy + j + hash3(gy + j, gz + k, gx + i)) * cell, (gz + k + hash3(gz + k, gx + i, gy + j)) * cell];
+      const d = len(sub(p, c));
+      if (d < best) { second = best; best = d; bc = c; } else if (d < second) second = d;
+    }
+    const s = dot(norm(sub(p, bc)), LIGHT);
+    if (second - best < cell * 0.14 && s < 0.2) return -0.26;
+    return s > 0.35 ? 0.14 : s < -0.3 ? -0.14 : 0;
   };
 }

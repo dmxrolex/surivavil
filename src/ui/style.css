@@ -210,3 +210,14 @@ html, body {
 }
 .btn.primary { background: var(--cream); color: #1c1f24; }
 .btn:hover { filter: brightness(1.08); }
+
+/* Movement hints, bottom centre */
+.hint {
+  position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 0.6em;
+  padding: 0.55em 1.1em; border-radius: 2em;
+  background: var(--card); border: 1px solid var(--line);
+  font-size: 0.8em; font-weight: 500; color: #d6cebd; white-space: nowrap;
+  transition: opacity 250ms ease;
+}
+.hint .sep { width: 1px; height: 1.1em; background: var(--line); }

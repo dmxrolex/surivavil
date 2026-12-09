@@ -1,5 +1,6 @@
 import { PixelCanvas } from './pixel';
-import { Model, at, add, mul, norm, sub, pose, render, type Build, type Mat, type Pose, type Rig, type V } from './puppet';
+import { mix } from './palette';
+import { Model, at, add, curls, mul, norm, sub, pose, render, screenOf, strands, type Build, type Mat, type Pose, type Rig, type V } from './puppet';
 
 /**
  * The cast as pixel puppets. Each character is a build (proportions), a
@@ -30,6 +31,10 @@ export interface DressOpts {
   /** Tool or prop in the hands. */
   hold?: 'pick' | 'hammer' | 'ore';
   glint?: boolean;
+  /** Drawn large (portrait): big face parts and close-up textures. */
+  big?: boolean;
+  /** Portrait mouth open. */
+  talk?: boolean;
 }
 
 interface FaceKey { lash: string; iris: string; irisDark: string; brow: string; mouth: string; blush?: string; nose: string }
@@ -61,24 +66,54 @@ function arms(m: Model, r: Rig, sleeve: string, skin: string, rolled = false) {
   }
 }
 
-/** Eyes, brows, nose and mouth pinned to the head sphere. */
-function face(m: Model, r: Rig, R: number, f: FaceKey, blink: boolean, opts: { browRaise?: number; mouth?: string[] } = {}) {
+// Close-up face parts for portraits (light from the upper left).
+const EYE = ['..sssssss..', '.PPPPPPPPP.', 'PPwwJJJJww.', '.pWWHKKIWW.', '..sWLLLLWs.', '...sssss...'];
+const EYE_SHUT = ['...........', '...........', '..sssssss..', 'PPPPPPPPPP.', '..sPPPPPs..', '...........'];
+const flip = (rows: string[]) => rows.map((r) => [...r].reverse().join(''));
+const EYE_R = flip(EYE).map((r, j) => (j === 3 ? r.replace('IKKH', 'HKKI') : r));
+const NOSE = ['..h.s..', '..h.s..', '..h..s.', '.h...s.', '.h...ss', 'h.ss..d', '.sdsds.', '..sss..'];
+const MOUTH = ['.nmmmmmmmn.', '..lllllll..', '....sss....'];
+const MOUTH_TALK = ['.nmmmmmmmn.', '..MTTTTTM..', '...MMMMM...', '...lllll...'];
+const BROW = ['bbbbbb.....', 'Bbbbbbbbb..', '.....BBBbb.'];
+
+/** Eyes, brows, nose and mouth pinned to the head sphere. Large versions for portraits. */
+function face(m: Model, r: Rig, R: number, ch: Character, o: DressOpts, opts: { browRaise?: number; noMouth?: boolean } = {}) {
+  const f = ch.face;
   const surf = (x: number, y: number) => {
     const z = Math.sqrt(Math.max(0, R * R - x * x - y * y));
     return { p: at(r.head, x, y, z), n: norm(sub(at(r.head, x, y, z), r.head.o)) };
   };
+  const skin = ch.mats.skin.ramp;
+  if (o.big) {
+    const key = {
+      s: skin[2], d: skin[3], h: skin[0], P: f.lash, p: mix(f.lash, skin[2], 0.45), W: '#ece3d3', w: mix('#ece3d3', skin[2], 0.55),
+      J: mix(f.iris, f.lash, 0.5), I: f.iris, L: mix(f.iris, '#f7f0e2', 0.32), K: '#1a1314', H: '#f7f0e2',
+      b: f.brow, B: mix(f.brow, '#120d0c', 0.4), m: f.mouth, n: mix(f.mouth, skin[2], 0.5), l: mix(skin[1], '#b8604f', 0.28),
+      M: '#3b2220', T: '#ece3d3', r: f.blush ?? skin[2],
+    };
+    for (const side of [-1, 1]) {
+      const e = surf(side * 2.9, -0.4);
+      m.stamp(e.p, o.blink ? (side < 0 ? EYE_SHUT : flip(EYE_SHUT)) : side < 0 ? EYE : EYE_R, key, e.n);
+      const br = surf(side * 3.0, 2.0 + (opts.browRaise ?? 0));
+      m.stamp(br.p, side < 0 ? BROW : flip(BROW), key, br.n);
+    }
+    const no = surf(0.5, -2.6);
+    m.stamp(no.p, NOSE, key, no.n);
+    const mo = surf(0, -4.6);
+    if (!opts.noMouth || o.talk) m.stamp(mo.p, o.talk ? MOUTH_TALK : MOUTH, key, mo.n);
+    return;
+  }
   const key = { P: f.lash, I: f.iris, J: f.irisDark, W: '#f6efe0', b: f.brow, m: f.mouth, r: f.blush ?? f.nose, n: f.nose };
   for (const side of [-1, 1]) {
     const e = surf(side * 2.9, -0.5);
-    m.stamp(e.p, blink ? ['..', '..', 'PP'] : ['PP', side < 0 ? 'WI' : 'WI', 'IJ'], key, e.n);
+    m.stamp(e.p, o.blink ? ['..', '..', 'PP'] : ['PP', 'WI', 'IJ'], key, e.n);
     const br = surf(side * 3.1, 2.3 + (opts.browRaise ?? 0));
     m.stamp(br.p, side < 0 ? ['bb.', '..b'] : ['.bb', 'b..'], key, br.n);
     if (f.blush) { const c = surf(side * 4.6, -3.4); m.stamp(c.p, ['r'], key, c.n); }
   }
   const no = surf(0.7, -2.9);
   m.stamp(no.p, ['n'], key, no.n);
-  const mo = surf(0, -4.8);
-  m.stamp(mo.p, opts.mouth ?? ['mm'], key, mo.n);
+  if (!opts.noMouth) { const mo = surf(0, -4.8); m.stamp(mo.p, ['mm'], key, mo.n); }
 }
 
 // ---------------------------------------------------------------- Torin
@@ -131,7 +166,8 @@ const TORIN: Character = {
       const x = -5 + i * 3;
       m.cone(at(r.head, x - 0.6, 6.2, 4.2), at(r.head, x + 1.8, 3.6 - (i % 2) * 0.9, 7.2), 1.9, 0.5, 'hair', 'fringe');
     }
-    face(m, r, 7.6, TORIN.face, !!o.blink);
+    face(m, r, 7.6, TORIN, o);
+    m.texture('hair', strands(r.head, at(r.head, 2, 9, -2), 0.32));
     props(m, r, o);
   },
 };
@@ -201,18 +237,20 @@ const OBREN: Character = {
     for (const s of [-1, 1]) m.sphere(at(r.head, s * 7.7, -0.6, -0.8), 1.7, 'skin', 'head');
     // Curly hair: a cluster of round curls over the top and back.
     m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.6, -1.8) }, [8.3, 7.2, 8.0], 'hair', 'hair');
-    const curls: [number, number, number, number][] = [
+    const balls: [number, number, number, number][] = [
       [-6, 6, 1, 2.8], [-2, 8, 1.5, 3], [2.5, 8, 1, 3], [6.2, 5.5, 0.5, 2.8], [-7.6, 2.5, -2, 2.6], [7.8, 2, -2.5, 2.6],
       [-4, 8.6, -3.5, 2.8], [1, 9.4, -2.5, 3], [5, 7.6, -4, 2.8], [-5, 4, 4.4, 2.3], [-1, 5.4, 5.6, 2.3], [3, 5, 5.2, 2.3], [6.4, 3, 3.6, 2.1],
       [0, 2, -8, 3], [-5, 0, -6.5, 2.6], [5, 0, -6.5, 2.6],
     ];
-    curls.forEach(([x, y, z, rr], i) => m.sphere(at(r.head, x, y, z), rr, 'hair', i % 3 ? 'hair' : 'curl' + i));
+    balls.forEach(([x, y, z, rr], i) => m.sphere(at(r.head, x, y, z), rr, 'hair', i % 3 ? 'hair' : 'curl' + i));
     // Full beard: from the cheeks, over the chin, onto the chest.
     m.ellipsoid({ ...r.head, o: at(r.head, 0, -4.6, 3.2) }, [7.2, 5.2, 5.0], 'beard', 'beard');
     m.cone(at(r.head, 0, -6, 3.6), at(r.chest, 0, 2.6, 5.4), 5.2, 3.4, 'beard', 'beard');
     for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 6.4, -2.6, 2.4), 2.6, 'beard', 'beard');
     m.cone(at(r.head, -3.6, -2.4, 6.6), at(r.head, 3.6, -2.4, 6.6), 1.5, 1.5, 'beard', 'stache');
-    face(m, r, 7.8, OBREN.face, !!o.blink, { mouth: ['.'] });
+    face(m, r, 7.8, OBREN, o, { noMouth: true });
+    m.texture('hair', curls(2.4));
+    m.texture('beard', curls(2.0));
     props(m, r, o);
   },
 };
@@ -257,7 +295,8 @@ const LEORIC: Character = {
       m.sphere(at(r.head, sd * 3.0, 6.6, 4.6), 2.2, 'metal', 'gog' + sd);
       m.sphere(at(r.head, sd * 3.0, 7.2, 5.4), 1.5, 'glass', 'lens' + sd);
     }
-    face(m, r, 7.3, LEORIC.face, !!o.blink, { browRaise: -0.3 });
+    face(m, r, 7.3, LEORIC, o, { browRaise: -0.3 });
+    m.texture('hair', strands(r.head, at(r.head, 0, 4, 12), 0.18));
     props(m, r, o);
   },
 };
@@ -336,3 +375,53 @@ export const SHEETS: Record<keyof typeof CAST, Shot[]> = {
     { pose: HAMMER_DOWN, yaw: 0.15, dress: { hold: 'hammer', blink: true } },
   ],
 };
+
+// ---------------------------------------------------------------- walking
+
+export const DIRS = ['down', 'left', 'right', 'up'] as const;
+export type Dir = (typeof DIRS)[number];
+export const YAW: Record<Dir, number> = { down: 0.0, left: -Math.PI / 2, right: Math.PI / 2, up: Math.PI };
+export const WALK_FRAMES = 6;
+
+/**
+ * One frame of a 6-frame walk. Legs swing opposite the arms; the swinging leg
+ * bends as it passes under the body; the body is highest when the legs pass and
+ * dips at full stride (the head bob carries most of the motion).
+ */
+export function walkPose(i: number): Pose {
+  const p = (i / WALK_FRAMES) * Math.PI * 2;
+  const s = Math.sin(p), c = Math.cos(p);
+  return {
+    bob: -1.1 * Math.abs(s), lean: 0.07, head: { pitch: -0.08 },
+    legR: { pitch: 0.52 * s, spread: 0.07, bend: 0.1 + 0.65 * Math.max(0, c) },
+    legL: { pitch: -0.52 * s, spread: 0.07, bend: 0.1 + 0.65 * Math.max(0, -c) },
+    armR: { pitch: -0.42 * s, spread: 0.16, bend: 0.35 },
+    armL: { pitch: 0.42 * s, spread: 0.16, bend: 0.35 },
+  };
+}
+
+/** Walk frames for every direction (dir index * 6 + frame), then 4 standing frames. */
+export function walkSheet(ch: Character): PixelCanvas[] {
+  const out: PixelCanvas[] = [];
+  for (const d of DIRS) for (let i = 0; i < WALK_FRAMES; i++) out.push(drawPuppet(ch, { pose: walkPose(i), yaw: YAW[d] }));
+  for (const d of DIRS) out.push(drawPuppet(ch, { pose: { ...STAND, head: { pitch: -0.12 } }, yaw: YAW[d] }));
+  return out;
+}
+
+// ---------------------------------------------------------------- portraits
+
+export const PORTRAIT = 100;
+const PORTRAIT_POSE: Pose = {
+  sway: 0.2, head: { turn: 0.08, pitch: -0.04 },
+  armR: { pitch: 0.05, spread: 0.2, bend: 0.2 }, armL: { pitch: 0.05, spread: 0.2, bend: 0.2 },
+};
+
+/** A dialogue bust drawn from the same puppet, close up. Frames: 0 neutral, 1 talking, 2 blink. */
+export function drawPortrait(ch: Character, frame: 0 | 1 | 2): PixelCanvas {
+  const rig = pose(ch.build, PORTRAIT_POSE);
+  const m = new Model(ch.mats);
+  ch.dress(m, rig, { big: true, talk: frame === 1, blink: frame === 2 });
+  const cam = { yaw: 0.3, pitch: 0.1, scale: 4.3 };
+  const [hx, hy] = screenOf(rig.head.o, { ...cam, ox: 0, oy: 0 });
+  return render(m, { w: PORTRAIT, h: PORTRAIT, ox: 50 - hx, oy: 43 - hy, ...cam });
+}

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { registerAnim, registerFrames } from './pixel';
-import { CAST, SHEETS, drawPuppet } from './cast';
+import { CAST, DIRS, SHEETS, WALK_FRAMES, drawPuppet, walkSheet } from './cast';
 import * as props from './props';
 import { logo, logoSprout } from './logo';
 import { buildMine } from './mine';
@@ -24,6 +24,16 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
   ['Drawing the survivors', (scene) => {
     for (const [name, shots] of Object.entries(SHEETS))
       registerFrames(scene, name, shots.map((shot) => drawPuppet(CAST[name as keyof typeof CAST], shot)));
+    // Torin can walk in four directions.
+    registerFrames(scene, 'torin-walk', walkSheet(CAST.torin));
+    DIRS.forEach((d, di) => {
+      const key = `torin-walk-${d}`;
+      if (scene.anims.exists(key)) scene.anims.remove(key);
+      scene.anims.create({
+        key, repeat: -1, frameRate: 10,
+        frames: Array.from({ length: WALK_FRAMES }, (_, i) => ({ key: 'torin-walk', frame: String(di * WALK_FRAMES + i) })),
+      });
+    });
     if (scene.anims.exists('torin-mine')) scene.anims.remove('torin-mine');
     scene.anims.create({
       key: 'torin-mine', repeat: -1,
@@ -74,7 +84,7 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
   ['Carving the mine', (scene) => {
     const mine = buildMine();
     registerFrames(scene, 'mine', [mine.canvas]);
-    scene.registry.set('mine', { posts: mine.posts, glints: mine.glints });
+    scene.registry.set('mine', { posts: mine.posts, glints: mine.glints, wallBottom: mine.wallBottom });
   }],
   ['Shaping Titan', (scene) => {
     scene.registry.set('planet', new Planet(scene, 'planet', 84));
