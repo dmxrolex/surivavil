@@ -192,13 +192,13 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 ### Phase 2: Prologue playable
 - [x] Player movement (WASD or arrows, 8-way movement with 4 facings), 6-frame walk cycle drawn from the puppet, camera follow, collision with props and people
 - [x] First playable beat: walk Torin over to Obren and press Space to talk
-- [ ] Tile map system (16 px) and the first maps: mine tunnel, climb out, ruined village
-- [ ] Interaction (E): inspect objects, read notes
-- [ ] Dialogue box system (rounded cards, portraits, typewriter, choices). Box, portraits and typewriter done; choices still to come
-- [ ] Scripted cutscenes (camera pans, character walks, fades)
-- [ ] The ruined home scene and the jump to "One year later"
-- [ ] Ambient sound and music hooks
-- **Done when:** you can play the full prologue from the mine to the ruined home.
+- [x] Tile map system (16 px): maps written as character grids, baked into one texture each. 3/4 walls show faces and tops, floors blend along ragged edges, light falls off in flat bands from lamps, collision comes from the tiles. Maps: the collapsed tunnel with the vent shaft, the burnt village, Torin's home
+- [x] Interaction (E): inspect objects, read notes on paper, pick things up, talk to people; a bobbing marker on things worth a look
+- [x] Dialogue box system (portraits, typewriter, choices in a rounded list; choices are saved as story flags)
+- [x] Scripted cutscenes: camera pans, characters walking on paths, climbing the ladder, fades and captions
+- [x] The ruined home scene and the jump to "One year later" (then the Chapter One card)
+- [x] Ambient sound and music hooks (`ambient()` and `sfx()`; for now made with Web Audio noise and tones)
+- **Done when:** you can play the full prologue from the mine to the ruined home. Done.
 
 ### Phase 3: Chapter 1, the life loop
 - [ ] Homestead map in Verdant Hollow

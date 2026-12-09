@@ -8,6 +8,9 @@ import { PORTRAITS, drawPortrait } from './portraits';
 import { dialogueBox, namePlate, nextArrow } from './dialogue';
 import { Planet } from './planet';
 import { C } from './palette';
+import * as ruins from './ruins';
+import { bakeMap } from './tiles';
+import { MAPS } from '../story/maps';
 
 /** Assets the loading screen itself needs. */
 export function buildLoadingAssets(scene: Phaser.Scene): void {
@@ -24,16 +27,19 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
   ['Drawing the survivors', (scene) => {
     for (const [name, shots] of Object.entries(SHEETS))
       registerFrames(scene, name, shots.map((shot) => drawPuppet(CAST[name as keyof typeof CAST], shot)));
-    // Torin can walk in four directions.
-    registerFrames(scene, 'torin-walk', walkSheet(CAST.torin));
-    DIRS.forEach((d, di) => {
-      const key = `torin-walk-${d}`;
-      if (scene.anims.exists(key)) scene.anims.remove(key);
-      scene.anims.create({
-        key, repeat: -1, frameRate: 10,
-        frames: Array.from({ length: WALK_FRAMES }, (_, i) => ({ key: 'torin-walk', frame: String(di * WALK_FRAMES + i) })),
+    // Everyone can walk in four directions.
+    for (const name of ['torin', 'obren', 'leoric'] as const) {
+      const tex = `${name}-walk`;
+      registerFrames(scene, tex, walkSheet(CAST[name]));
+      DIRS.forEach((d, di) => {
+        const key = `${tex}-${d}`;
+        if (scene.anims.exists(key)) scene.anims.remove(key);
+        scene.anims.create({
+          key, repeat: -1, frameRate: 10,
+          frames: Array.from({ length: WALK_FRAMES }, (_, i) => ({ key: tex, frame: String(di * WALK_FRAMES + i) })),
+        });
       });
-    });
+    }
     if (scene.anims.exists('torin-mine')) scene.anims.remove('torin-mine');
     scene.anims.create({
       key: 'torin-mine', repeat: -1,
@@ -85,6 +91,33 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     const mine = buildMine();
     registerFrames(scene, 'mine', [mine.canvas]);
     scene.registry.set('mine', { posts: mine.posts, glints: mine.glints, wallBottom: mine.wallBottom });
+  }],
+  ['Raking the ash', (scene) => {
+    registerFrames(scene, 'beam', [ruins.beam(0), ruins.beam(1)]);
+    registerFrames(scene, 'tree', [ruins.deadTree(0), ruins.deadTree(1)]);
+    registerFrames(scene, 'heap', [ruins.rubbleHeap(0), ruins.rubbleHeap(1)]);
+    registerFrames(scene, 'fence', [ruins.fence(0), ruins.fence(1)]);
+    registerFrames(scene, 'headframe', [ruins.headframe()]);
+    registerFrames(scene, 'well', [ruins.well()]);
+    registerFrames(scene, 'notice', [ruins.notice()]);
+    registerFrames(scene, 'wagon', [ruins.wagon()]);
+    registerFrames(scene, 'hearth', [ruins.hearth()]);
+    registerFrames(scene, 'table', [ruins.table()]);
+    registerFrames(scene, 'bed', [ruins.bed()]);
+    registerFrames(scene, 'horse', [ruins.toyHorse()]);
+    registerFrames(scene, 'ribbon', [ruins.ribbon()]);
+    registerFrames(scene, 'tin', [ruins.tin()]);
+    registerFrames(scene, 'pick-broken', [ruins.brokenPick()]);
+    registerFrames(scene, 'smoke', [ruins.smoke(3), ruins.smoke(4), ruins.smoke(5)]);
+    registerFrames(scene, 'ash', [props.dot('#b9b2a6'), props.dot('#8d877e', 2)]);
+    registerFrames(scene, 'spark', [ruins.spark()]);
+  }],
+  ['Walking the old roads', (scene) => {
+    for (const m of Object.values(MAPS)) {
+      const baked = bakeMap(m);
+      registerFrames(scene, `map-${m.id}`, [baked.canvas]);
+      scene.registry.set(`map-${m.id}`, baked);
+    }
   }],
   ['Shaping Titan', (scene) => {
     scene.registry.set('planet', new Planet(scene, 'planet', 84));
