@@ -140,6 +140,14 @@ export function bakeMap(def: MapDef): BakedMap {
       let depth = 0;
       while (depth < 3 && isWall(kindAt(c, rr + depth + 1))) depth++;
       const isFace = depth < w.height;
+      // Rock tops that border open floor get a ragged, rounded edge instead of a square tile step.
+      const ragged = !isFace && k === 'rock';
+      const openRects: [number, number][] = [];
+      if (ragged)
+        for (let j = -1; j <= 1; j++)
+          for (let i = -1; i <= 1; i++)
+            if ((i || j) && isFloor(kindAt(c + i, rr + j)) && c + i >= 0 && rr + j >= 0 && c + i < cols && rr + j < rows)
+              openRects.push([(c + i) * TILE, (rr + j) * TILE]);
       for (let y = 0; y < TILE; y++)
         for (let x = 0; x < TILE; x++) {
           const X = c * TILE + x, Y = rr * TILE + y;
@@ -147,11 +155,28 @@ export function bakeMap(def: MapDef): BakedMap {
             // Row on the face, counted from the top of the whole face.
             const fy = (w.height - 1 - depth) * TILE + y;
             put(X, Y, paintFace(k, w.face, X, Y, fy, w.height * TILE, def.seed));
-          } else {
-            put(X, Y, paintTop(k, w.top, X, Y, def.seed));
+            continue;
           }
+          if (openRects.length) {
+            // Distance from this pixel to the nearest open tile, pushed in and out by noise.
+            let d = 99;
+            for (const [ox, oy] of openRects) {
+              const dx = Math.max(ox - X, 0, X - (ox + TILE - 1)), dy = Math.max(oy - Y, 0, Y - (oy + TILE - 1));
+              d = Math.min(d, Math.hypot(dx, dy));
+            }
+            const e = d - (5 + fbm2(X * 0.12, Y * 0.12, 2, def.seed + 31) * 7);
+            if (e < 0) continue; // the floor shows through
+            if (e < 1) { put(X, Y, w.face[3]); continue; }
+            if (e < 3.5) {
+              // A lip of broken rock, lit from the top-left.
+              const n = fbm2(X * 0.4, Y * 0.4, 1, def.seed + 17);
+              put(X, Y, n > 0.25 ? w.face[0] : n > -0.2 ? w.face[1] : w.face[2]);
+              continue;
+            }
+          }
+          put(X, Y, paintTop(k, w.top, X, Y, def.seed));
         }
-      if (!isFace) {
+      if (!isFace && !ragged) {
         // A lit lip where the top meets open ground to the north, west or east.
         for (let i = 0; i < TILE; i++) {
           if (!isWall(kindAt(c, rr - 1)) && kindAt(c, rr - 1) !== 'void') put(c * TILE + i, rr * TILE, w.top[0]);
@@ -202,19 +227,45 @@ export function stone(put: (x: number, y: number, c: string) => void, cx: number
     }
 }
 
+/** Integer hash to [0, 1) for per-stone variation. */
+function hash2(x: number, y: number, seed: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed, 144665);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 function paintFloor(f: Floor, x: number, y: number, seed: number): string {
   const ramp = FLOORS[f];
   const d = (bayer(x, y) - 0.5) * 0.07;
   switch (f) {
     case 'cobble': {
-      // Small square-ish setts in offset rows.
-      const row = Math.floor(y / 6), sx = x + (row % 2) * 4;
-      const ex = sx % 8, ey = y % 6;
-      if (ex === 0 || ey === 0) return ramp[3];
-      const n = fbm2(Math.floor(sx / 8) * 1.7, row * 1.3, 1, seed + 5);
-      if (ex === 1 || ey === 1) return n > 0.1 ? ramp[0] : ramp[1];
-      if (ex === 7 || ey === 5) return ramp[2];
-      return n > 0.25 ? ramp[0] : n < -0.25 ? ramp[2] : ramp[1];
+      // Irregular setts: jittered cells, each stone its own size and tone,
+      // dark joints, a few stones gone with the ash showing through.
+      const CW = 7, CH = 6;
+      const gy = Math.floor(y / CH);
+      let d1 = 99, d2 = 99, sx = 0, sy = 0, id = 0;
+      for (let j = -1; j <= 1; j++) {
+        const ry = gy + j, off = (ry & 1) * 3.5;
+        const gx = Math.floor((x - off) / CW);
+        for (let i = -1; i <= 1; i++) {
+          const cx = gx + i;
+          const h1 = hash2(cx, ry, seed), h2 = hash2(cx, ry, seed + 7);
+          const px = (cx + 0.25 + h1 * 0.5) * CW + off, py = (ry + 0.25 + h2 * 0.5) * CH;
+          const d = Math.hypot((x - px) * 0.9, y - py);
+          if (d < d1) { d2 = d1; d1 = d; sx = px; sy = py; id = cx * 131 + ry * 71; }
+          else if (d < d2) d2 = d;
+        }
+      }
+      const h = hash2(id, 3, seed + 11);
+      if (h < 0.07) return FLOORS.ash[d1 > 2.5 ? 2 : 3]; // a missing stone, ash in the hole
+      if (d2 - d1 < 1.3) return ramp[3];
+      const lit = (sx - x) * 0.7 + (sy - y);
+      // Soot from the fire darkens whole patches of the square.
+      const soot = fbm2(x * 0.035, y * 0.035, 2, seed + 23) > 0.3 ? 1 : 0;
+      const base = Math.min(2, (h < 0.35 ? 2 : h < 0.8 ? 1 : 0) + soot);
+      if (lit > 1.8) return ramp[Math.max(0, base - 1)];
+      if (lit < -2.2 || d2 - d1 < 2.2) return ramp[Math.min(3, base + 1)];
+      return ramp[base];
     }
     case 'plank': {
       const row = Math.floor(y / 5);

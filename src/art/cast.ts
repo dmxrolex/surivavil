@@ -376,6 +376,19 @@ export const SHEETS: Record<keyof typeof CAST, Shot[]> = {
   ],
 };
 
+/** Torin on one knee, head bowed, both hands holding the ribbon to his chest. Seen from behind, a little to his left. */
+const KNEEL: Pose = {
+  bob: -8, lean: 0.28, head: { pitch: 0.42, tilt: 0.05 },
+  armR: { pitch: 0.55, spread: -0.28, bend: 1.35 }, armL: { pitch: 0.5, spread: -0.24, bend: 1.4 },
+  legR: { pitch: 0.12, spread: 0.1, bend: 1.62 },
+  legL: { pitch: 1.35, spread: 0.12, bend: 1.3 },
+};
+/** Two frames: still, then a slow breath with the head dropping a little further. */
+export const KNEEL_SHOTS: Shot[] = [
+  { pose: KNEEL, yaw: BACK + 0.75 },
+  { pose: { ...KNEEL, breath: 0.8, head: { pitch: 0.52, tilt: 0.08 } }, yaw: BACK + 0.75 },
+];
+
 // ---------------------------------------------------------------- walking
 
 export const DIRS = ['down', 'left', 'right', 'up'] as const;

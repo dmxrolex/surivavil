@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { registerAnim, registerFrames } from './pixel';
-import { CAST, DIRS, SHEETS, WALK_FRAMES, drawPuppet, walkSheet } from './cast';
+import { CAST, DIRS, KNEEL_SHOTS, SHEETS, WALK_FRAMES, drawPuppet, walkSheet } from './cast';
 import * as props from './props';
 import { logo, logoSprout } from './logo';
 import { buildMine } from './mine';
@@ -40,6 +40,12 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
         });
       });
     }
+    registerFrames(scene, 'torin-kneel', KNEEL_SHOTS.map((shot) => drawPuppet(CAST.torin, shot)));
+    if (scene.anims.exists('torin-kneel')) scene.anims.remove('torin-kneel');
+    scene.anims.create({
+      key: 'torin-kneel', repeat: -1,
+      frames: [{ key: 'torin-kneel', frame: '0', duration: 1500 }, { key: 'torin-kneel', frame: '1', duration: 1100 }],
+    });
     if (scene.anims.exists('torin-mine')) scene.anims.remove('torin-mine');
     scene.anims.create({
       key: 'torin-mine', repeat: -1,

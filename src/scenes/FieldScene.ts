@@ -381,7 +381,11 @@ export class FieldScene extends StoryBase {
     // He stops in front of the hearth.
     await this.walkTo(torin, at('kneel'));
     this.face(torin, 'up');
-    await this.wait(900);
+    await this.wait(700);
+    // He goes down on one knee, the ribbon held to his chest.
+    torin.sprite.setTexture('torin-kneel', '0').play('torin-kneel');
+    sfx('thud');
+    await this.wait(1200);
     await this.say({ text: 'He called their names until his voice gave out.' }, { pan: false });
     this.hideBox();
     await this.wait(600);
@@ -393,7 +397,7 @@ export class FieldScene extends StoryBase {
     const [dx, dy] = at('door');
     void this.walkTo(leoric, [dx - 34, dy - 4]);
     await this.walkTo(obren, [dx - 4, dy - 24]);
-    this.faceToward(torin, obren.sprite.x, obren.sprite.y);
+    // Torin stays on his knees; he does not turn around.
     await this.lines([
       { who: 'Obren', text: 'Torin...' },
       { who: 'Leoric', text: 'We went through every house on the row. There’s no one. No one at all.' },
@@ -403,6 +407,11 @@ export class FieldScene extends StoryBase {
       ['Help me look again.', 'Leave me alone.', 'Hold the ribbon.'],
     );
     f.home = ['search', 'alone', 'ribbon'][pick];
+    if (pick === 0) {
+      // He gets up and turns to them.
+      this.faceToward(torin, obren.sprite.x, obren.sprite.y);
+      await this.wait(400);
+    }
     if (pick === 0) await this.lines([
       { who: 'Torin', text: 'Help me look again. They could be under— they could be anywhere.' },
       { who: 'Obren', text: 'All right. All right, brother. We look again.' },
