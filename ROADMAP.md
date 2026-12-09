@@ -14,9 +14,10 @@ These are settled. We only change them on purpose, by editing this section.
 | Platform | **PC first** (Windows, then macOS/Linux). Steam is the target store. |
 | Genre | Story-driven top-down action RPG + farming/crafting + online social and clan warfare. |
 | Camera | Close top-down (3/4 view). |
-| Art | **Light pixel art**: 640×360 internal resolution scaled to the screen, 16 px tiles, character bodies about 20×33 px (big enough to read faces and outfits). Detailed but clearly pixel art. Every asset gets a small life animation (sway, flicker, blink, breathe). |
+| Art | **Classic RPG pixel art**: 640×360 internal resolution; in gameplay the camera sits close (2× zoom, so 320×180 world pixels on screen). 16 px tiles. Characters are 22×34 px with big heads so faces read (eyes, brows, mouth, blush). Every asset gets a small life animation (sway, flicker, blink, breathe). |
 | Colour rules | **No gradients. No neon.** Flat, muted, earthy palettes; shading is done with 2–4 flat tones per material. Fire and lightning use burnt orange, dark red and slate. They never glow. |
 | UI style | Clean, iPhone-like: rounded cards and pills, generous spacing, one clean sans-serif font (Inter), calm motion. UI is drawn sharp at screen resolution on top of the pixel world. |
+| Dialogue | **Classic RPG conversation box**: pixel-art stone frame with brass corner brackets, a large 100×100 portrait bust (shown at 2×) that talks and blinks, a name plate, and a pixel font (Pixelify Sans) with a flat drop shadow. The camera pans to whoever is speaking. |
 | Tech | **TypeScript + Phaser 4** (2D WebGL engine, *not* three.js) + Vite. Desktop build is wrapped with **Electron** for Steam (Phase 9). Online server: **Node.js + Colyseus** (authoritative rooms) + PostgreSQL (Phase 9+). |
 | Tone | **Hard.** The loss stays raw: no softening of the prologue, injuries, grief or death. |
 | Monetization | Free-to-play friendly with **paid power allowed**: paid currency, battle pass, characters with stat perks, stronger weapons and upgrades. See section 5. |
@@ -184,6 +185,8 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - [x] The Eight Lands intro: the planet turns to each land and highlights it, with a name card (skippable)
 - [x] Lands directly in Story Mode: Prologue chapter card and the opening mine scene (Torin, Obren and Leoric animated, flickering lanterns, the Collapse quake, "Three days later")
 - [x] Mode switcher on Esc: Story (active); Co-op, Haven and Border War shown as locked
+- [x] Classic dialogue box with talking/blinking portraits for Torin, Obren and Leoric; camera follows the speaker
+- [x] Characters redrawn with bigger heads and readable faces; close 2× gameplay camera
 - **Done when:** you run `npm run dev` and see the whole sequence without errors.
 
 ### Phase 2: Prologue playable
