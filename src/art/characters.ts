@@ -1,221 +1,424 @@
 import { PixelCanvas } from './pixel';
-import { C, mix } from './palette';
+import { mix } from './palette';
+import { compose, grid, patch, render, type Grid, type Layer, type Paint } from './sprite';
 
 /**
- * World sprites. Classic RPG proportions: a big head so faces read at a glance.
- * Drawn in layers (skin, hair, clothes, gear) so all 10 characters and every
- * cosmetic reuse the same body. Body is 22x34 px inside a 34x48 frame.
+ * World sprites, drawn pixel by pixel. Chibi RPG proportions (the head is about
+ * half the height) so faces read from the gameplay camera. Every grid uses the
+ * same letters, so one body serves the whole cast and each character only adds
+ * a head and its gear.
+ *
+ *   skin 1 2 3 4 (light to deep)   hair a b c d   stubble v w
+ *   eyes P lash, W shine, I iris, J iris shade    mouth m  blush r
+ *   shirt e f g h   trousers i j k   boots n o p   belt q, buckle Q
+ *   apron s t u     strap x y        metal M N O   wood X Y
+ *   ore R T U, glint *               goggles G frame, L lens, l shine
+ *
+ * Light comes from the top left. Each material is a hue-shifted ramp:
+ * highlights lean warm, shadows lean cool and darker.
  */
-export const FRAME_W = 34;
-export const FRAME_H = 48;
-const BX = 6;
-const BY = 12;
-
-type Tone = readonly [string, string]; // base, shade
+export const FRAME_W = 40;
+export const FRAME_H = 56;
+const BX = 8;
+const BY = 16;
+/** Body rows: head 0-18, feet end at 34. */
+const FEET = 34;
 
 export interface Look {
-  skin: Tone;
-  hair: Tone;
-  eyes: string;
-  hairStyle: 'short' | 'curly' | 'tied';
-  beard: 'none' | 'short' | 'full';
-  shirt: Tone;
-  pants: Tone;
-  boots: string;
+  skin: [string, string, string, string];
+  hair: [string, string, string, string];
+  iris: [string, string];
+  shirt: [string, string, string, string];
+  pants: [string, string, string];
+  boots: [string, string, string];
   belt: string;
-  apron?: Tone;
-  goggles?: boolean;
-  strap?: string;
+  apron?: [string, string, string];
+  strap?: [string, string];
+  head: Grid;
+  back?: Grid;
+  /** Extra layers drawn over the body (beards that hang onto the chest, aprons, straps). */
+  front?: Grid;
 }
+
+// ---------------------------------------------------------------- bodies
+
+const BODY = grid(`
+..........3443..........
+......eeef4334fggg......
+.....eeeeff33ffgggh.....
+.....eefffffffffggh.....
+.....eefffgffffgggh.....
+.....efffffgfffgggh.....
+.....effffffgffgggh.....
+.....efffffffffgggh.....
+.....gfffffffffgghh.....
+.....qqqqqqQQqqqqqq.....
+.....ijjjjjjjjjjjkk.....
+......ijjjjkjjjjkk......
+......ijjjk..jjjkk......
+......ijjjk..ijjkk......
+......ijjjk..ijjkk......
+.....nnooop..nooopp.....
+.....noooop..noooop.....
+.....pppppp..pppppp.....
+`);
+
+const BODY_BACK = grid(`
+..........3443..........
+......eeeffffffggg......
+.....eeeeffffffgggh.....
+.....eefffffffffggh.....
+.....eeffffffffgggh.....
+.....efffffgfffgggh.....
+.....effffffgffgggh.....
+.....efffffffffgggh.....
+.....gfffffffffgghh.....
+.....qqqqqqqqqqqqqq.....
+.....ijjjjjjjjjjjkk.....
+......ijjjjkjjjjkk......
+......ijjjk..jjjkk......
+......ijjjk..ijjkk......
+......ijjjk..ijjkk......
+.....nnooop..nooopp.....
+.....noooop..noooop.....
+.....pppppp..pppppp.....
+`);
+
+/** Arms hanging at the sides. The inner edge is darker so the arm separates from the chest. */
+const ARMS = grid(`
+....e..............g....
+..eeg..............ggh..
+..efg..............ggh..
+..efg..............ggh..
+..efg..............ghh..
+..efg..............ghh..
+..hgh..............hhh..
+..122..............234..
+...23..............34...
+`);
+
+/** Both hands forward, holding a lump of teal ore against the chest. */
+const ARMS_CARRY = grid(`
+....e..............g....
+..eeg..............ggh..
+..effg............gghh..
+...effg..........gghh...
+....eff1RRRTTT33ghh.....
+.....12RRRTTTTU34.......
+.......TTTTTUUU.........
+........UUUUUU..........
+`);
+
+/** Right arm raised with a hammer above the shoulder; left arm at the side. */
+const ARMS_HAMMER_UP = grid(`
+.......................MMNO
+.......................NNNO
+.....................23.YX.
+....................2334YX.
+...................ghh3.X..
+....e..............ggh.....
+..eeg..............ggh.....
+..efg.............ggh......
+..efg......................
+..efg......................
+..efg......................
+..hgh......................
+..122......................
+...23......................
+`);
+
+/** Right arm swung down, hammer head striking just in front of the body. */
+const ARMS_HAMMER_DOWN = grid(`
+....e..............g....
+..eeg..............ggh..
+..efg..............ggh..
+..efg..............ggh..
+..efg..............ghh..
+..efg..............ghh..
+..hgh.............hhh...
+..122............234....
+...23...........XY34....
+...............XY.......
+.............MMNO.......
+.............NNNO.......
+`);
+
+/** Seen from behind, both arms up, the pick raised over the head. */
+const ARMS_PICK_UP = grid(`
+.MMMMMNNNNNNNNNNNNNOO...
+NNNNNNNNNNYYNNNNNNNNNOO.
+O.........XY.........O..
+..........XY............
+..........XY............
+.......1223XY3334.......
+......e2333XY4433h......
+......eefg.XY.ggh.......
+.....eefg.......gghh....
+.....efg.........ghh....
+.....efg.........ghh....
+.....efg.........ghh....
+.....efg.........ghh....
+.....efg.........ghh....
+....eefg.........gghh...
+....eff...........ghh...
+`);
+
+/** Seen from behind, the pick has come down into the rock wall. */
+const ARMS_PICK_DOWN = grid(`
+.....MMNNNNNNNNNNNOO.....
+....N.....XY.......O.....
+..........XY.............
+.......12233334..........
+......eefg...ggh.........
+.....eefg.....gghh.......
+.....efg.......ghh.......
+`);
+
+// ---------------------------------------------------------------- heads
+
+const EYES_Y = 11;
+const EYE_L = 7;
+const EYE_R = 15;
+
+const TORIN_HEAD = grid(`
+.........bbbbbb.........
+......bbbaaaabbbbb......
+....bbbaaaaabbbbbbcc....
+...bbaaaaabbbbbbbbbcc...
+..bbaaabbbbbbbbbbbbbcc..
+..baabbbbbbbbbbbbbbbccd.
+.bbabbbbbcbbbbbbcbbbccd.
+.bbbbbbbcbbbbbbcbbbbccd.
+.bbbbbbcbbbbbbcbbbbcbccd
+.bbbbcbbcbbcbbcbbbcbbccd
+.bbbc3cbb3c33bb3cb33bccd
+.bbc212PP222222PP233ccd.
+.bc2112WI222222WI2333cd.
+.bc2112IJ222222IJ2333cd.
+..c2122r2222322r23333d..
+..cv22222222222222333vd.
+...v2222222mm222333v....
+....v22222222223333v....
+......vvvv3333vwww......
+`);
+
+const TORIN_BACK = grid(`
+.........bbbbbb.........
+......bbbaaaabbbbb......
+....bbaaaaabbbbbbbcc....
+...baaaabbbbbbbbbbbcc...
+..baaabbbbbbbbbbbbbbcc..
+..baabbbbbcbbbbbbbbbccd.
+.bbabbbbbcbbbbbcbbbbccd.
+.bbbbbbbcbbbbbcbbbbcccd.
+.bbbbbbcbbbbbcbbbbbcccd.
+.bbbbbcbbbbbcbbbbbccccd.
+.bbbbbcbbbbcbbbbbcccccd.
+1bbbbcbbbbcbbbbbcccccdd3
+2bbbbbbbbbbbbbbbccccddd3
+.bbbbcbbbbbcbbbbcccccdd.
+..bbbcbbbbcbbbbccccdd...
+..cbbbcbbbbcbbcccccdd...
+...ccbbcbbcbbccccddd....
+....3ccbcccccccdd3......
+......33cdcdcdd33.......
+`);
+
+const OBREN_HEAD = grid(`
+........bbb..bbb........
+......bbaabbbaabbbc.....
+.....baaaabbaaabbbcc....
+....baaacbbaacbbbbccc...
+...baacbbbacbbbbcbbccd..
+..bbacbbbbcbbbbcbbbcccd.
+..babbbcbbbbcbbbbcbbccd.
+.bbabbcbbbbcbbbbcbbbcccd
+.bbbbcbbbcbbbbcbbbcbbccd
+.bbcbbbcbbbcbbbcbbbcbccd
+.bbc3ccc2322223ccc33cccd
+.bc212PP222222PP2333ccd.
+.bc2112WI222222WI2333cd.
+.bc2112IJ222222IJ2333cd.
+..cc322r2222322r2233ccd.
+..cbc32222222222223cdd..
+..cbbc3bbbbccccc33cbcd..
+..cbbbbbb3mm3cccccccd...
+...cbbbbbbbcccccccccd...
+....cbbbbbbcccccccdd....
+.....cbbbcbcccccdd......
+.......ccbcccdd.........
+`);
+
+const LEORIC_HEAD = grid(`
+.........bbbbbb.........
+......bbbaaaabbbbc......
+....bbaaaaabbbbbbccc....
+...baaaabbbbbbbbbbccc...
+..baabbbbbbbbbbbbbbccd..
+..bbbGGGGbbbbbGGGGbbccd.
+.bbbGlLLGGGGGGlLLGGGccd.
+.bbbGLLLG22222GLLLGbccd.
+.bbb3GGG2222223GGG33ccd.
+.bb3222222222222233cccd.
+.bb21cc22222222cc233ccd.
+.bc212PP222222PP2333ccd.
+.bc2112WI222222WI2333cd.
+.bc2112IJ222222IJ2333cd.
+..c2122r2222322r23333d..
+..c1222222222222233cd...
+...c2222222mm22233c.....
+.....32222222223344.....
+.......3322222334.......
+`);
+
+const APRON = grid(`
+.......t..........t.....
+.......t..........t.....
+.......stttttttttuu.....
+.......stttttttttuu.....
+.......sttttuttttuu.....
+.......stttttttttuu.....
+.......stttttttttuu.....
+.......sttttttttuuu.....
+.......stttttttttuu.....
+.......stttttttttuu.....
+.......stttttttttuu.....
+.......sttttttttuuu.....
+`);
+
+const STRAP = grid(`
+.......x................
+........x...............
+.........x..............
+..........x.............
+...........x............
+............x...........
+.............xy.........
+..............xy........
+`);
+
+// ---------------------------------------------------------------- cast
 
 export const LOOKS = {
   torin: {
-    skin: ['#d2a27c', '#ad7f5f'], hair: ['#3d2b21', '#291c15'], eyes: '#5a7388', hairStyle: 'short', beard: 'short',
-    shirt: ['#5a6e80', '#445462'], pants: ['#5a4a3a', '#45372b'], boots: '#33291f', belt: '#3a2c22', strap: '#6b4a32',
+    skin: ['#e8bf98', '#d1a07a', '#a9775b', '#7c5244'],
+    hair: ['#6b4a35', '#4a3326', '#33231c', '#221815'],
+    iris: ['#6d93ad', '#3f5d77'],
+    shirt: ['#7f97a6', '#5f7787', '#475b6b', '#344352'],
+    pants: ['#6e5c48', '#55463a', '#3e332c'],
+    boots: ['#6a5040', '#4a3729', '#30241d'],
+    belt: '#3b2b22',
+    strap: ['#8a6141', '#694731'],
+    head: TORIN_HEAD,
+    back: TORIN_BACK,
+    front: STRAP,
   },
   obren: {
-    skin: ['#b98060', '#946348'], hair: ['#94552f', '#6e3e22'], eyes: '#5e4128', hairStyle: 'curly', beard: 'full',
-    shirt: ['#a88b45', '#836c35'], pants: ['#4d4b42', '#3b3a33'], boots: '#33291f', belt: '#3a2c22',
+    skin: ['#d9a37c', '#bb8461', '#94614a', '#6b4238'],
+    hair: ['#c47a46', '#9a5531', '#713a24', '#4d251a'],
+    iris: ['#8a6a3e', '#5b4126'],
+    shirt: ['#c9a85e', '#a98944', '#866a35', '#624d2b'],
+    pants: ['#5d5b50', '#47463e', '#33332e'],
+    boots: ['#6a5040', '#4a3729', '#30241d'],
+    belt: '#3b2b22',
+    head: OBREN_HEAD,
   },
   leoric: {
-    skin: ['#e3bc9a', '#c49c7c'], hair: ['#2c2c31', '#1c1c20'], eyes: '#4f7556', hairStyle: 'tied', beard: 'none',
-    shirt: ['#51604f', '#3e4a3c'], pants: ['#4a4038', '#3a322b'], boots: '#2b2420', belt: '#3a2c22',
-    apron: ['#7d5c40', '#614630'], goggles: true,
+    skin: ['#f1d3b4', '#dcb391', '#b88a6d', '#8a6050'],
+    hair: ['#4d4a55', '#33313a', '#222128', '#17161b'],
+    iris: ['#7fa477', '#4c6d4c'],
+    shirt: ['#71866a', '#566a52', '#42523f', '#313d30'],
+    pants: ['#5a4d42', '#463c34', '#332c27'],
+    boots: ['#5a4536', '#3d2e24', '#281e18'],
+    belt: '#3b2b22',
+    apron: ['#a07b56', '#7d5c40', '#5d432f'],
+    head: LEORIC_HEAD,
+    front: APRON,
   },
 } satisfies Record<string, Look>;
 
-type Pose =
-  | { facing: 'down'; bob: number; blink: boolean; holdOre?: boolean; oreGlint?: boolean; hammer?: 'up' | 'down' }
-  | { facing: 'up'; bob: number; pick?: 'up' | 'down' };
+const METAL = ['#c4c1b8', '#8f8b84', '#5e5b57'];
+const WOOD = ['#9a7049', '#6c4b31'];
+const ORE = ['#a9d0c4', '#6fa39c', '#457371'];
+const CREAM = '#f4ecdc';
+const LASH = '#2a1d1a';
 
-const LASH = '#221c19';
-const LIP = '#94604c';
-const METAL: Tone = ['#a39e95', '#6e6a64'];
-const WOOD: Tone = ['#8a6442', '#654730'];
-const ORE: Tone = ['#8fb3aa', '#4f7a78'];
+function paintFor(l: Look): Paint {
+  const [s1, s2, s3, s4] = l.skin;
+  const [ha, hb, hc, hd] = l.hair;
+  const [e, f, g, h] = l.shirt;
+  const apron = l.apron ?? l.shirt.slice(1) as [string, string, string];
+  const strap = l.strap ?? [l.belt, l.belt];
+  const color: Record<string, string> = {
+    '1': s1, '2': s2, '3': s3, '4': s4,
+    a: ha, b: hb, c: hc, d: hd,
+    v: mix(s3, hc, 0.45), w: mix(s4, hd, 0.5),
+    P: LASH, W: CREAM, I: l.iris[0], J: l.iris[1],
+    m: mix(s4, '#7a2e2a', 0.35), r: mix(s2, '#c4655a', 0.35),
+    e, f, g, h,
+    i: l.pants[0], j: l.pants[1], k: l.pants[2],
+    n: l.boots[0], o: l.boots[1], p: l.boots[2],
+    q: l.belt, Q: '#b49b6a',
+    s: apron[0], t: apron[1], u: apron[2],
+    x: strap[0], y: strap[1],
+    M: METAL[0], N: METAL[1], O: METAL[2],
+    X: WOOD[0], Y: WOOD[1],
+    R: ORE[0], T: ORE[1], U: ORE[2], '*': CREAM,
+    G: '#7d6a4e', L: '#56767c', l: '#a9c7c4',
+  };
+  const edge: Record<string, string> = {};
+  for (const k of '1234') edge[k] = s4;
+  for (const k of 'abcdvw') edge[k] = hd;
+  for (const k of 'efgh') edge[k] = h;
+  for (const k of 'ijk') edge[k] = l.pants[2];
+  for (const k of 'nop') edge[k] = l.boots[2];
+  for (const k of 'qQ') edge[k] = l.belt;
+  for (const k of 'stu') edge[k] = apron[2];
+  for (const k of 'xy') edge[k] = strap[1];
+  for (const k of 'MNO') edge[k] = METAL[2];
+  for (const k of 'XY') edge[k] = WOOD[1];
+  for (const k of 'RTU*') edge[k] = ORE[2];
+  for (const k of 'GLl') edge[k] = '#5a4a36';
+  return { color, edge };
+}
+
+type Pose =
+  | { facing: 'down'; blink?: boolean; carry?: boolean; glint?: boolean; hammer?: 'up' | 'down' }
+  | { facing: 'up'; pick?: 'up' | 'down' };
+
+/** Soft flat shadow on the ground (one tone, no gradient). */
+function shadow(p: PixelCanvas): void {
+  const cy = BY + FEET + 1;
+  for (let x = -9; x <= 9; x++) {
+    const half = Math.abs(x) > 7 ? 0 : 1;
+    for (let y = -half; y <= half; y++) if (!p.has(BX + 12 + x, cy + y)) p.set(BX + 12 + x, cy + y, '#0d0b0a', 80);
+  }
+}
 
 export function drawCharacter(look: Look, pose: Pose): PixelCanvas {
-  const p = new PixelCanvas(FRAME_W, FRAME_H);
-  const s = (x: number, y: number, c: string) => p.set(BX + x, BY + y, c);
-  const r = (x: number, y: number, w: number, h: number, c: string) => p.rect(BX + x, BY + y, w, h, c);
-  const clr = (x: number, y: number) => p.clear(BX + x, BY + y);
-  const b = pose.bob;
-  const front = pose.facing === 'down';
-  const [skin, skinS] = look.skin;
-  const [hair, hairS] = look.hair;
-  const hairHi = mix(hair, C.cream, 0.22);
-  const [shirt, shirtS] = look.shirt;
-
-  // Legs and boots stay planted while the upper body breathes.
-  r(6, 25, 5, 6, look.pants[0]);
-  r(11, 25, 5, 6, look.pants[0]);
-  s(10, 26, look.pants[1]); s(10, 27, look.pants[1]);
-  r(14, 25, 2, 6, look.pants[1]);
-  r(6, 31, 5, 3, look.boots);
-  r(11, 31, 5, 3, look.boots);
-  r(6, 31, 3, 1, mix(look.boots, C.cream, 0.16));
-  r(11, 31, 3, 1, mix(look.boots, C.cream, 0.16));
-
-  // Torso.
-  r(5, 16 + b, 12, 9 - b, shirt);
-  r(14, 16 + b, 3, 9 - b, shirtS);
-  clr(5, 16 + b); clr(16, 16 + b);
-  r(5, 23, 12, 1, look.belt);
-  r(5, 24, 12, 1, shirtS);
-  if (front) {
-    r(9, 16 + b, 4, 1, skinS);
-    r(10, 17 + b, 2, 1, skinS);
-    if (look.strap) for (let i = 0; i < 6; i++) s(6 + i, 17 + b + i, look.strap);
-    if (!look.apron) { s(10, 23, '#b5a27a'); s(11, 23, '#b5a27a'); }
-    if (look.apron) {
-      const [a, aS] = look.apron;
-      r(6, 18 + b, 10, 12 - b, a);
-      r(13, 18 + b, 3, 12 - b, aS);
-      s(7, 16 + b, aS); s(7, 17 + b, aS); s(14, 16 + b, aS); s(14, 17 + b, aS);
-      r(8, 21 + b, 4, 1, aS);
-    }
-  }
-
-  // Arms, unless a pose moves them.
-  const armsDown =
-    !(pose.facing === 'up' && pose.pick) && !(front && (pose.holdOre || pose.hammer === 'up'));
-  const leftArm = () => { s(4, 16 + b, shirt); r(3, 17 + b, 2, 7, shirt); r(3, 24 + b, 2, 2, skin); };
-  const rightArm = () => { s(17, 16 + b, shirtS); r(17, 17 + b, 2, 7, shirtS); r(17, 24 + b, 2, 2, skinS); };
-  if (armsDown) { leftArm(); rightArm(); }
-
-  // Head.
-  const h = b;
-  r(8, 15 + h, 6, 1, skinS); // neck
-  if (front) {
-    r(4, 4 + h, 14, 9, skin);
-    r(5, 13 + h, 12, 1, skin);
-    r(6, 14 + h, 10, 1, skin);
-    r(15, 5 + h, 3, 8, skinS);
-    s(15, 13 + h, skinS); s(16, 13 + h, skinS); s(15, 14 + h, skinS);
-    s(3, 9 + h, skin); s(3, 10 + h, skin); s(18, 9 + h, skinS); s(18, 10 + h, skinS);
-
-    // Hair.
-    r(6, h, 10, 1, hair);
-    r(4, 1 + h, 14, 1, hair);
-    r(3, 2 + h, 16, 3, hair);
-    r(15, 1 + h, 4, 4, hairS);
-    s(7, 2 + h, hairHi); s(8, 2 + h, hairHi); s(6, 3 + h, hairHi);
-    // Fringe: a ragged line of strands over the forehead.
-    const fringe = look.hairStyle === 'tied' ? [] : [3, 4, 5, 7, 8, 11, 12, 14, 16, 17, 18];
-    for (const x of fringe) s(x, 5 + h, x > 14 ? hairS : hair);
-    if (look.hairStyle !== 'tied') { s(4, 6 + h, hair); s(8, 6 + h, hair); s(12, 6 + h, hair); }
-    r(3, 5 + h, 1, 5, hair); r(18, 5 + h, 1, 5, hairS);
-    if (look.hairStyle === 'curly') {
-      s(5, h - 1, hair); s(9, h - 1, hair); s(13, h - 1, hairS);
-      s(2, 3 + h, hair); s(2, 5 + h, hair); s(2, 7 + h, hair);
-      s(19, 3 + h, hairS); s(19, 5 + h, hairS); s(19, 7 + h, hairS);
-    }
-    if (look.goggles) {
-      r(3, 5 + h, 16, 1, '#8c7f64');
-      r(6, 4 + h, 3, 2, '#5f7a80'); r(13, 4 + h, 3, 2, '#5f7a80');
-      s(6, 4 + h, '#9cbcc0'); s(13, 4 + h, '#9cbcc0');
-    }
-
-    // Face: brows, eyes, nose, mouth, cheeks.
-    r(6, 7 + h, 3, 1, hairS); r(13, 7 + h, 3, 1, hairS);
-    if (pose.blink) {
-      r(7, 10 + h, 2, 1, LASH); r(13, 10 + h, 2, 1, LASH);
-    } else {
-      r(7, 8 + h, 2, 1, LASH); r(13, 8 + h, 2, 1, LASH);
-      s(7, 9 + h, C.cream); s(8, 9 + h, look.eyes);
-      s(13, 9 + h, C.cream); s(14, 9 + h, look.eyes);
-      r(7, 10 + h, 2, 1, mix(look.eyes, LASH, 0.5)); r(13, 10 + h, 2, 1, mix(look.eyes, LASH, 0.5));
-    }
-    s(11, 11 + h, skinS);
-    r(10, 13 + h, 2, 1, LIP);
-    const blush = mix(skin, '#b8665a', 0.3);
-    s(6, 12 + h, blush); s(15, 12 + h, blush);
-
-    if (look.beard === 'short') {
-      r(9, 12 + h, 4, 1, hair);
-      r(5, 11 + h, 1, 3, hair); r(16, 11 + h, 1, 3, hairS);
-      r(6, 13 + h, 4, 1, hair); r(12, 13 + h, 4, 1, hairS);
-      r(6, 14 + h, 10, 1, hair); r(13, 14 + h, 3, 1, hairS);
-      r(8, 15 + h, 6, 1, hairS);
-    } else if (look.beard === 'full') {
-      r(4, 11 + h, 2, 2, hair); r(16, 11 + h, 2, 2, hairS);
-      r(8, 12 + h, 6, 1, hair);
-      r(4, 13 + h, 6, 1, hair); r(12, 13 + h, 6, 1, hairS);
-      r(4, 14 + h, 14, 2, hair); r(13, 14 + h, 5, 2, hairS);
-      r(6, 16 + h, 10, 1, hair);
-      r(8, 17 + h, 6, 1, hairS);
-      s(7, 15 + h, hairHi); s(10, 16 + h, hairHi);
-    }
+  const layers: Layer[] = [];
+  if (pose.facing === 'up') {
+    layers.push({ g: BODY_BACK, y: 17 });
+    layers.push({ g: look.back ?? look.head });
+    if (pose.pick === 'up') layers.push({ g: ARMS_PICK_UP, y: -12 });
+    else if (pose.pick === 'down') layers.push({ g: ARMS_PICK_DOWN, y: -4 });
+    else layers.push({ g: ARMS, y: 19 });
   } else {
-    // Back view: the head is hair.
-    r(6, h, 10, 1, hair);
-    r(4, 1 + h, 14, 1, hair);
-    r(3, 2 + h, 16, 12, hair);
-    r(15, 1 + h, 4, 13, hairS);
-    r(5, 14 + h, 12, 1, hairS);
-    s(7, 2 + h, hairHi); s(8, 3 + h, hairHi); s(6, 5 + h, hairHi);
-    s(2, 9 + h, skin); s(2, 10 + h, skin); s(19, 9 + h, skinS); s(19, 10 + h, skinS);
-    if (look.hairStyle === 'tied') r(10, 14 + h, 2, 4, hairS);
-    if (look.hairStyle === 'curly') { s(2, 4 + h, hair); s(19, 4 + h, hairS); s(7, h - 1, hair); s(13, h - 1, hairS); }
+    layers.push({ g: BODY, y: 17 });
+    if (look.front) layers.push({ g: look.front, y: 19 });
+    if (pose.carry) layers.push({ g: ARMS_CARRY, y: 19 });
+    else if (pose.hammer === 'up') layers.push({ g: ARMS_HAMMER_UP, y: 14 });
+    else if (pose.hammer === 'down') layers.push({ g: ARMS_HAMMER_DOWN, y: 19 });
+    else layers.push({ g: ARMS, y: 19 });
+    layers.push({ g: look.head });
   }
-
-  // Poses with tools.
-  if (front && pose.holdOre) {
-    r(3, 17 + b, 2, 4, shirt); r(17, 17 + b, 2, 4, shirtS);
-    r(4, 20 + b, 4, 2, shirt); r(14, 20 + b, 4, 2, shirtS);
-    r(8, 18 + b, 6, 5, ORE[1]);
-    r(8, 18 + b, 4, 3, ORE[0]);
-    s(7, 21 + b, skin); s(14, 21 + b, skinS);
-    if (pose.oreGlint) { s(9, 18 + b, C.cream); s(10, 19 + b, '#c8ddd6'); }
+  const cells = compose(FRAME_W, FRAME_H, BX, BY, layers);
+  if (pose.facing === 'down') {
+    if (pose.blink)
+      for (const ex of [EYE_L, EYE_R]) patch(cells, BX + ex, BY + EYES_Y, ['22', '22', 'PP']);
+    if (pose.carry && pose.glint) patch(cells, BX + 9, BY + 19 + 4, ['*']);
   }
-  if (front && pose.hammer === 'up') {
-    leftArm();
-    r(17, 8 + b, 2, 9, shirtS);
-    r(17, 6 + b, 2, 2, skinS);
-    r(19, b, 1, 7, WOOD[0]);
-    r(17, -2 + b, 6, 2, METAL[0]);
-    r(17, -1 + b, 6, 1, METAL[1]);
-  } else if (front && pose.hammer === 'down') {
-    r(19, 25 + b, 1, 3, WOOD[0]);
-    r(17, 28 + b, 6, 2, METAL[0]);
-    r(17, 29 + b, 6, 1, METAL[1]);
-  }
-  if (pose.facing === 'up' && pose.pick === 'up') {
-    r(6, 3 + b, 2, 14, shirt);
-    r(14, 3 + b, 2, 14, shirtS);
-    r(6, 2 + b, 2, 1, skin); r(14, 2 + b, 2, 1, skinS);
-    r(10, -10 + b, 2, 14, WOOD[0]);
-    r(11, -10 + b, 1, 14, WOOD[1]);
-    r(1, -12 + b, 20, 2, METAL[0]);
-    r(1, -11 + b, 20, 1, METAL[1]);
-    s(0, -10 + b, METAL[1]); s(21, -10 + b, METAL[1]);
-  } else if (pose.facing === 'up' && pose.pick === 'down') {
-    r(6, 9 + b, 2, 8, shirt);
-    r(14, 9 + b, 2, 8, shirtS);
-    r(10, -3 + b, 2, 5, WOOD[0]);
-    r(5, -4 + b, 12, 1, METAL[0]);
-    s(4, -3 + b, METAL[1]); s(17, -3 + b, METAL[1]);
-  }
-
-  return p.outline(C.outline);
+  const p = render(cells, paintFor(look), BY + FEET + 1);
+  shadow(p);
+  return p;
 }

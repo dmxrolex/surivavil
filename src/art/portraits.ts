@@ -1,11 +1,17 @@
 import { PixelCanvas } from './pixel';
-import { C, mix } from './palette';
-import { bayer } from './noise';
+import { mix } from './palette';
+import { selout } from './sprite';
 
 /**
- * Dialogue portraits: 100x100 busts, shown at 2x like the world sprites.
- * Frames: 0 = neutral, 1 = talking, 2 = blink.
- * Light comes from the upper left; every material uses 3-4 flat tones.
+ * Dialogue portraits: 100x100 busts, shown at 2x so their pixels match the
+ * world sprites. Frames: 0 = neutral, 1 = talking, 2 = blink.
+ *
+ * Shading follows the usual pixel-art guides:
+ * - one light, from the upper left, applied to the 3D form (not flat bands);
+ * - 4 hue-shifted tones per material, no dithering noise;
+ * - hair in clumps and curls (clusters), each with a lit edge and a dark parting;
+ * - eyes, nose and mouth are small hand-placed pixel grids;
+ * - a selective outline that takes a darker shade of whatever it touches.
  */
 export const PORTRAIT = 100;
 
@@ -16,6 +22,8 @@ interface Spec {
   chinW: number;
   skin: Ramp;
   hair: Ramp;
+  /** Beard ramp; defaults to the hair. */
+  beardRamp?: Ramp;
   eyes: string;
   hairStyle: 'short' | 'curly' | 'slick';
   beard: 'none' | 'short' | 'full';
@@ -27,22 +35,24 @@ interface Spec {
 
 export const PORTRAITS: Record<'torin' | 'obren' | 'leoric', Spec> = {
   torin: {
-    W: 20, chinW: 9, eyes: '#5a7388', hairStyle: 'short', beard: 'short', browRows: 2, clothes: 'tunic',
-    skin: ['#e3b690', '#d2a27c', '#ad7f5f', '#8a6248'],
-    hair: ['#5a4232', '#3d2b21', '#291c15', '#1a120d'],
-    cloth: ['#6d8194', '#5a6e80', '#445462', '#333f4a'],
+    W: 20, chinW: 9, eyes: '#6d93ad', hairStyle: 'short', beard: 'short', browRows: 2, clothes: 'tunic',
+    skin: ['#ecc4a0', '#d6a47e', '#b07c5e', '#83574a'],
+    hair: ['#7a5640', '#563c2c', '#3a281f', '#251a16'],
+    beardRamp: ['#6e4e3a', '#523828', '#3a281f', '#271b16'],
+    cloth: ['#8aa1b0', '#6a8292', '#506676', '#3a4b59'],
   },
   obren: {
-    W: 22, chinW: 12, eyes: '#5e4128', hairStyle: 'curly', beard: 'full', browRows: 3, clothes: 'suspenders',
-    skin: ['#cc9472', '#b98060', '#946348', '#734a35'],
-    hair: ['#b46e40', '#94552f', '#6e3e22', '#4f2c18'],
-    cloth: ['#bc9e55', '#a88b45', '#836c35', '#5f4e27'],
+    W: 22, chinW: 12, eyes: '#8a6a3e', hairStyle: 'curly', beard: 'full', browRows: 3, clothes: 'suspenders',
+    skin: ['#dfac86', '#c38b68', '#9c684f', '#734a3d'],
+    hair: ['#d08a52', '#a65e36', '#7b4127', '#542b1d'],
+    beardRamp: ['#b5703f', '#8d4d2c', '#673420', '#452318'],
+    cloth: ['#d0b067', '#ae8f4a', '#8a6e39', '#65512d'],
   },
   leoric: {
-    W: 18, chinW: 7, eyes: '#4f7556', hairStyle: 'slick', beard: 'none', browRows: 2, clothes: 'apron',
-    skin: ['#f0d0b0', '#e3bc9a', '#c49c7c', '#a07c5f'],
-    hair: ['#48484f', '#2c2c31', '#1c1c20', '#121215'],
-    cloth: ['#62735f', '#51604f', '#3e4a3c', '#2e372d'],
+    W: 18, chinW: 7, eyes: '#7fa477', hairStyle: 'slick', beard: 'none', browRows: 2, clothes: 'apron',
+    skin: ['#f5d9bc', '#e0b796', '#bd8e70', '#916453'],
+    hair: ['#5c5966', '#3b3944', '#272630', '#1a1920'],
+    cloth: ['#7b9073', '#5d7158', '#475744', '#344033'],
     goggles: true,
   },
 };
@@ -54,27 +64,69 @@ const EYE_Y = 43;
 const NOSE_Y = 53;
 const MOUTH_Y = 61;
 const CHIN_Y = 72;
-const SCLERA = '#e6dccb';
-const LASH = '#221c19';
+const SCLERA = '#ece3d3';
+const CREAM = '#f7f0e2';
+const LASH = '#251a18';
+
+/** Light from the upper left and a little in front. */
+const L = (() => {
+  const v = [-0.45, -0.42, 0.79];
+  const n = Math.hypot(...v);
+  return v.map((c) => c / n);
+})();
+const lightOf = (nx: number, ny: number, nz: number) => nx * L[0] + ny * L[1] + nz * L[2];
 
 const hash = (x: number, y: number) => {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) & 0xffff) / 0xffff;
 };
 
-/** Scattered little curl marks: a lit top-left arc and a shaded underside. */
-function curl(x: number, y: number, t: number): number {
-  const lx = (x + (Math.floor(y / 4) % 2) * 3) % 6;
-  const ly = y % 4;
-  if ((ly === 0 && (lx === 1 || lx === 2)) || (ly === 1 && lx === 0)) return Math.max(0, t - 1);
-  if ((ly === 1 && lx === 3) || (ly === 2 && (lx === 1 || lx === 2))) return Math.min(3, t + 1);
-  return t;
+/** Paints a small hand-made grid. '.' leaves the pixel alone. */
+function stamp(p: PixelCanvas, x0: number, y0: number, rows: string[], key: Record<string, string>): void {
+  rows.forEach((r, j) => {
+    for (let i = 0; i < r.length; i++) if (r[i] !== '.') p.set(x0 + i, y0 + j, key[r[i]]);
+  });
 }
+
+// Left eye; the right eye is mirrored with the shine kept on the upper left.
+const EYE = [
+  '..sssssss..',
+  '.PPPPPPPPP.',
+  'PPwwJJJJww.',
+  '.pWWHKKIWW.',
+  '..sWLLLLWs.',
+  '...sssss...',
+];
+const EYE_SHUT = [
+  '...........',
+  '...........',
+  '..sssssss..',
+  'PPPPPPPPPP.',
+  '..sPPPPPs..',
+  '...........',
+];
+const mirror = (rows: string[]) => rows.map((r) => [...r].reverse().join(''));
+const EYE_R = mirror(EYE).map((r, j) => (j === 3 ? r.replace('IKKH', 'HKKI') : r));
+
+const NOSE = [
+  '..h.s..',
+  '..h.s..',
+  '..h..s.',
+  '.h...s.',
+  '.h...ss',
+  'h.ss..d',
+  '.sdsds.',
+  '..sss..',
+];
+
+const MOUTH = ['.nmmmmmmmn.', '..lllllll..', '....sss....'];
+const MOUTH_TALK = ['.nmmmmmmmn.', '..MTTTTTM..', '...MMMMM...', '...lllll...'];
 
 export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
   const p = new PixelCanvas(PORTRAIT, PORTRAIT);
   const { W, chinW, skin, hair } = spec;
+  const beard = spec.beardRamp ?? hair;
 
   const faceHalf = (y: number): number => {
     if (y < SKULL_TOP || y > CHIN_Y) return -1;
@@ -86,70 +138,91 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     return Math.round(w);
   };
 
-  // ---- Clothes and shoulders.
+  // ---- Clothes and shoulders: a wide cylinder, lit on the left shoulder.
   const [cHi, cBase, cShade, cDeep] = spec.cloth;
+  const shoulderHalf = (y: number) => Math.min(49, 18 + (y - 80) * 2.4);
   for (let y = 80; y < PORTRAIT; y++) {
-    const half = Math.min(49, 18 + (y - 80) * 2.4);
+    const half = shoulderHalf(y);
     for (let x = Math.round(CX - half); x <= Math.round(CX + half); x++) {
-      const f = (x - CX) / half;
-      p.set(x, y, f > 0.45 ? cShade : f < -0.7 && y > 86 ? cHi : cBase);
+      const dx = x - CX;
+      const top = 80 + Math.max(0, (Math.abs(dx) - 18) / 2.4); // shoulder line above this pixel
+      const nx = dx / 50;
+      const d = -nx * 0.9 + (y - top < 3 ? 0.45 : 0) - (y > 94 ? 0.15 : 0);
+      p.set(x, y, d > 0.55 ? cHi : d > -0.12 ? cBase : d > -0.5 ? cShade : cDeep);
     }
   }
-  // Folds.
-  for (let y = 90; y < PORTRAIT; y++) { p.set(CX - 26 + Math.floor((y - 90) / 3), y, cShade); p.set(CX + 30 - Math.floor((y - 90) / 4), y, cDeep); }
+  // Two soft folds, drawn as short clusters rather than lines.
+  for (let y = 90; y < PORTRAIT; y++) {
+    const a = CX - 27 + Math.floor((y - 90) / 3);
+    p.set(a, y, cShade); if (y > 94) p.set(a + 1, y, cShade);
+    const b = CX + 29 - Math.floor((y - 90) / 4);
+    p.set(b, y, cDeep); p.set(b - 1, y, cShade);
+  }
 
-  // ---- Neck.
+  // ---- Neck: in the jaw's shadow at the top.
   const neckW = spec.W > 21 ? 11 : 9;
   for (let y = CHIN_Y - 6; y < 90; y++)
-    for (let x = CX - neckW; x <= CX + neckW; x++) p.set(x, y, x > CX + 3 ? skin[2] : skin[1]);
-  for (let y = CHIN_Y + 1; y < CHIN_Y + 5; y++)
-    for (let x = CX - neckW; x <= CX + neckW; x++) p.set(x, y, skin[2]);
+    for (let x = CX - neckW; x <= CX + neckW; x++) {
+      const f = (x - CX) / neckW;
+      let t = f > 0.35 ? 2 : 1;
+      if (y <= CHIN_Y + 4) t = f > 0.6 ? 3 : 2;
+      p.set(x, y, skin[t]);
+    }
 
   // Collars.
   if (spec.clothes === 'tunic' || spec.clothes === 'suspenders') {
     for (let y = 80; y < 94; y++) {
       const v = Math.max(0, Math.round((94 - y) * 0.75));
       for (let x = CX - v; x <= CX + v; x++) p.set(x, y, x > CX + 2 ? skin[2] : skin[1]);
-      p.set(CX - v - 1, y, cDeep); p.set(CX + v + 1, y, cDeep);
+      p.set(CX - v - 1, y, cShade); p.set(CX - v - 2, y, cHi);
+      p.set(CX + v + 1, y, cDeep);
     }
   }
   if (spec.clothes === 'tunic') {
     // Leather satchel strap across the chest, with a buckle.
     for (let y = 82; y < PORTRAIT; y++) {
       const x0 = CX - 34 + Math.round((y - 82) * 2.2);
-      for (let i = 0; i < 5; i++) p.set(x0 + i, y, i === 0 ? '#80593c' : i === 4 ? '#3a281b' : '#6b4a32');
+      for (let i = 0; i < 5; i++) p.set(x0 + i, y, i === 0 ? '#94704c' : i >= 4 ? '#4a3323' : '#7a5639');
     }
-    p.rect(CX - 8, 93, 6, 5, '#b59a5e'); p.rect(CX - 7, 94, 4, 3, '#6b4a32');
+    p.rect(CX - 8, 93, 6, 5, '#c4a86c'); p.rect(CX - 7, 94, 4, 3, '#7a5639'); p.set(CX - 8, 93, '#e2cf9c');
   }
   if (spec.clothes === 'suspenders') {
     for (const sx of [CX - 17, CX + 14]) for (let y = 82; y < PORTRAIT; y++) {
       const x = sx + Math.round((y - 82) * (sx < CX ? -0.2 : 0.2));
-      p.set(x, y, '#5e4430'); p.set(x + 1, y, '#5e4430'); p.set(x + 2, y, '#45311f');
+      p.set(x, y, '#6e5038'); p.set(x + 1, y, '#5e4430'); p.set(x + 2, y, '#45311f');
     }
   }
   if (spec.clothes === 'apron') {
-    for (let y = 78; y < 84; y++) for (let x = CX - 14; x <= CX + 14; x++) p.set(x, y, x > CX + 5 ? cDeep : cShade); // high collar
+    for (let y = 78; y < 84; y++) for (let x = CX - 14; x <= CX + 14; x++) p.set(x, y, x > CX + 5 ? cDeep : y === 78 ? cBase : cShade);
     for (let y = 90; y < PORTRAIT; y++) {
       const half = 15 + Math.floor((y - 90) / 4);
-      for (let x = CX - half; x <= CX + half; x++) p.set(x, y, x > CX + half * 0.4 ? '#614630' : '#7d5c40');
+      for (let x = CX - half; x <= CX + half; x++) {
+        const f = (x - CX) / half;
+        p.set(x, y, f < -0.75 ? '#a07b56' : f > 0.4 ? '#614630' : '#7d5c40');
+      }
     }
-    for (let y = 80; y < 90; y++) { p.set(CX - 14 - Math.floor((y - 80) / 3), y, '#614630'); p.set(CX + 13 + Math.floor((y - 80) / 3), y, '#4d3826'); }
-    p.rect(CX - 6, 95, 12, 1, '#4d3826'); p.set(CX - 3, 97, '#a39e95'); p.set(CX + 2, 97, '#a39e95');
+    for (let y = 80; y < 90; y++) { p.set(CX - 14 - Math.floor((y - 80) / 3), y, '#7d5c40'); p.set(CX + 13 + Math.floor((y - 80) / 3), y, '#4d3826'); }
+    p.rect(CX - 6, 95, 12, 1, '#4d3826'); p.set(CX - 3, 97, '#b8b3a8'); p.set(CX + 2, 97, '#8f8b84');
   }
 
-  // ---- Face.
+  // ---- Face: shaded as a rounded form.
   for (let y = SKULL_TOP; y <= CHIN_Y; y++) {
     const half = faceHalf(y);
     for (let x = CX - half; x <= CX + half; x++) {
-      const f = (x - CX) / Math.max(1, half);
-      let t = 1;
-      if (f > 0.5) t = 2;
-      if (f > 0.86 && y > 46) t = 3;
-      if (f < -0.5 && y > 44 && y < 58) t = 0;
-      if (y >= CHIN_Y - 1 && Math.abs(f) < 0.8) t = 2;
+      const nx = (x - CX) / (half + 3);
+      const ny = (y - 46) / 42;
+      const nz = Math.sqrt(Math.max(0.04, 1 - nx * nx - ny * ny * 0.7));
+      let d = lightOf(nx, ny, nz);
+      // Cheekbone catches the light; the jaw turns away from it.
+      const cheek = ((x - (CX - 11)) / 6) ** 2 + ((y - 51) / 4) ** 2;
+      if (cheek < 1) d += 0.08;
+      if (y > CHIN_Y - 6) d -= (0.12 * (y - (CHIN_Y - 6))) / 6;
+      const t = d > 0.93 ? 0 : d > 0.66 ? 1 : d > 0.36 ? 2 : 3;
       p.set(x, y, skin[t]);
     }
   }
+  // Under the chin.
+  for (let x = CX - chinW + 2; x <= CX + chinW - 2; x++) p.set(x, CHIN_Y + 1, skin[3]);
   // Ears.
   for (const side of [-1, 1]) {
     for (let y = 40; y <= 52; y++) {
@@ -157,116 +230,140 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
       for (let i = 1; i <= span; i++) p.set(CX + side * (W + i - 1), y, side < 0 ? skin[1] : skin[2]);
       if (y > 42 && y < 50) p.set(CX + side * (W + 1), y, side < 0 ? skin[2] : skin[3]);
     }
+    p.set(CX + side * (W + 2), 41, side < 0 ? skin[0] : skin[1]);
   }
 
   // ---- Hair.
-  const hairTop = spec.hairStyle === 'curly' ? 4 : 6;
-  const hairCY = spec.hairStyle === 'curly' ? 27 : 28;
-  const hairRX = W + (spec.hairStyle === 'curly' ? 5 : spec.hairStyle === 'slick' ? 2 : 4);
+  const curly = spec.hairStyle === 'curly';
+  const slick = spec.hairStyle === 'slick';
+  const hairTop = curly ? 4 : 6;
+  const hairCY = curly ? 27 : 28;
+  const hairRX = W + (curly ? 5 : slick ? 2 : 4);
   const hairRY = hairCY - hairTop;
   const hairline = (x: number): number => {
     const dx = x - CX;
-    if (spec.hairStyle === 'slick') return 26 - (Math.abs(dx) < 3 ? -2 : 0) - (Math.abs(dx) > W - 4 ? 2 : 0);
-    if (spec.hairStyle === 'curly') return 27 + Math.round(3 * Math.abs(Math.sin(x / 3.1)));
-    // Short, swept to the left: deeper strands on the left side.
+    if (slick) return 26 - (Math.abs(dx) < 3 ? -2 : 0) - (Math.abs(dx) > W - 4 ? 2 : 0);
+    if (curly) return 27 + Math.round(3 * Math.abs(Math.sin(x / 3.1)));
+    // Short, swept to the left: pointed locks, longer on the left side.
     const sweep = dx < 6 ? 1 : 0.35;
     return 27 + Math.round(Math.max(0, 6 * Math.sin((x + 3) / 4.2)) * sweep) + (dx < -4 ? 2 : 0);
   };
   const inHair = (x: number, y: number): boolean => {
     const dx = x - CX;
     let rx = hairRX;
-    if (spec.hairStyle === 'curly') {
-      const a = Math.atan2(y - hairCY, dx);
-      rx = hairRX * (1 + 0.06 * Math.sin(a * 11));
-    }
+    if (curly) rx = hairRX * (1 + 0.06 * Math.sin(Math.atan2(y - hairCY, dx) * 11));
     const e = (dx * dx) / (rx * rx) + ((y - hairCY) ** 2) / (hairRY * hairRY);
     if (y <= hairCY && e > 1) return false;
     if (y > hairCY && Math.abs(dx) > rx) return false;
-    const sideDepth = spec.hairStyle === 'slick' ? 40 : spec.hairStyle === 'curly' ? 42 : 45;
+    const sideDepth = slick ? 40 : curly ? 42 : 45;
     if (y > hairCY && y > sideDepth) return false;
-    if (Math.abs(dx) <= W - (spec.hairStyle === 'slick' ? 3 : 4)) return y < hairline(x);
+    if (Math.abs(dx) <= W - (slick ? 3 : 4)) return y < hairline(x);
     return y < sideDepth;
   };
+
+  /** Curls: a jittered grid of little spheres, each lit on its upper left. */
+  const curlTone = (x: number, y: number, t: number, cell: number): number => {
+    let best = 1e9, second = 1e9, bx = 0, by = 0;
+    const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+    for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++) {
+        const cx = (gx + i) * cell + hash(gx + i, gy + j) * cell;
+        const cy = (gy + j) * cell + hash(gy + j + 71, gx + i) * cell;
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (d < best) { second = best; best = d; bx = cx; by = cy; } else if (d < second) second = d;
+      }
+    const s = (-(x - bx) - (y - by)) / cell;
+    // Dark parting only on the shadow side of each curl, so they read as overlapping clumps.
+    if (Math.sqrt(second) - Math.sqrt(best) < 1.2 && s < 0.1) return Math.min(3, t + 1);
+    if (s > 0.28) return Math.max(0, t - 1);
+    if (s < -0.42) return Math.min(3, t + 1);
+    return t;
+  };
+
+  /** Strand clumps fanning out from the crown: lit edge on one side, dark parting on the other. */
+  const crownX = slick ? CX + 2 : CX + 9;
+  const crownY = slick ? -10 : 10;
+  const clumpW = slick ? 0.11 : 0.19;
+  const strandTone = (x: number, y: number, t: number): number => {
+    const a = Math.atan2(y - crownY, x - crownX);
+    const k = a / clumpW;
+    const i = Math.floor(k);
+    const u = k - i + (hash(i, 7) - 0.5) * 0.2;
+    if (u < 0.2 && t <= 2) return Math.max(0, t - 1);
+    if (u > 0.84) return Math.min(3, t + 1);
+    return t;
+  };
+
   for (let y = 0; y < 60; y++)
     for (let x = 0; x < PORTRAIT; x++) {
       if (!inHair(x, y)) continue;
-      const dx = x - CX;
-      // Light from the top-left, banded into flat tones with ordered dithering at the edges.
-      const light = -(dx / hairRX) * 0.75 - ((y - hairCY) / hairRY) * 0.45 + (bayer(x, y) - 0.5) * 0.18;
-      let t = light > 0.42 ? 0 : light > -0.18 ? 1 : light > -0.62 ? 2 : 3;
-      if (spec.hairStyle === 'curly') {
-        // Curls: small clumps, each with a lit top and a shaded underside.
-        t = curl(x, y, t);
-      } else if (spec.hairStyle === 'slick') {
-        if ((x - y * 2 + 300) % 6 === 0) t = Math.max(0, t - 1);
-      } else {
-        // Short hair: thin strand lines that sweep to the left.
-        if ((x * 2 + y + 300) % 7 === 0) t = Math.min(3, t + 1);
-        if ((x * 2 + y + 300) % 7 === 3 && t > 0) t = Math.max(0, t - 1);
-      }
+      const nx = (x - CX) / (hairRX + 2);
+      const ny = (y - hairCY) / (hairRY + 6);
+      const nz = Math.sqrt(Math.max(0.02, 1 - nx * nx - ny * ny));
+      let d = lightOf(nx, ny, nz);
+      // Hair hanging past the face is further from the light.
+      if (y > 34) d -= 0.25;
+      let t = d > 0.82 ? 0 : d > 0.5 ? 1 : d > 0.15 ? 2 : 3;
+      t = curly ? curlTone(x, y, t, 7) : strandTone(x, y, t);
+      // Slicked hair: a clean shine band across the crown.
+      if (slick && d > 0.5 && d < 0.62) t = 0;
       p.set(x, y, hair[t]);
     }
-  // The fringe casts a thin flat shadow on the forehead.
+  // The fringe casts a short shadow on the forehead.
   for (let x = CX - W + 3; x <= CX + W - 3; x++) {
     const hy = hairline(x);
-    if (!inHair(x, hy) && faceHalf(hy) >= Math.abs(x - CX)) p.set(x, hy, skin[2]);
+    for (let k = 0; k < 2; k++)
+      if (!inHair(x, hy + k) && faceHalf(hy + k) >= Math.abs(x - CX)) p.set(x, hy + k, skin[k === 0 ? 3 : 2]);
   }
 
   if (spec.goggles) {
     for (let y = 22; y <= 25; y++) for (let x = CX - W - 2; x <= CX + W + 2; x++) {
       if (!p.has(x, y)) continue;
-      p.set(x, y, y === 22 ? '#857058' : '#6e5a44');
+      p.set(x, y, y === 22 ? '#957d60' : y === 25 ? '#5c4a37' : '#7a644b');
     }
     for (const gx of [CX - 9, CX + 9]) {
       for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
         const d = x * x + y * y;
         if (d > 36) continue;
-        let c = d > 22 ? '#8a857d' : '#5f7a80';
-        if (d <= 22 && x + y > 3) c = '#4a6266';
-        if (d <= 22 && x < -1 && y < -1 && x + y > -7) c = '#9cbcc0';
+        let c = d > 22 ? '#a29c92' : '#5f7f86';
+        if (d <= 22 && x + y > 3) c = '#486469';
+        if (d <= 22 && x < -1 && y < -1 && x + y > -7) c = '#a7c8c6';
         if (d > 22 && x > 2 && y > 0) c = '#6e6a64';
+        if (d > 22 && x < -2 && y < -2) c = '#c8c3b8';
         p.set(gx + x, 21 + y, c);
       }
     }
   }
 
-  // ---- Brows.
+  // ---- Brows: tapered, thicker at the inner end.
   for (const side of [-1, 1]) {
     const ex = CX + side * 9;
     for (let i = -5; i <= 4; i++) {
-      const x = ex + i * side * -1;
-      const inner = side < 0 ? i >= 2 : i >= 2;
-      const y0 = BROW_Y + (inner ? 1 : 0) - (Math.abs(i) > 3 ? 0 : 0);
-      for (let k = 0; k < spec.browRows; k++) p.set(x, y0 + k, k === 0 ? hair[2] : hair[3]);
+      const x = ex - i * side;
+      const y0 = BROW_Y + (i >= 2 ? 1 : 0) + (i <= -4 ? 1 : 0);
+      const rows = i <= -4 ? 1 : spec.browRows;
+      for (let k = 0; k < rows; k++) p.set(x, y0 + k, k === 0 ? hair[2] : hair[3]);
+      if (i >= 3) p.set(x, y0 + rows, hair[3]);
     }
   }
 
   // ---- Eyes.
+  const iris = spec.eyes;
+  const eyeKey = {
+    s: skin[2], P: LASH, p: mix(LASH, skin[2], 0.45),
+    W: SCLERA, w: mix(SCLERA, skin[2], 0.55),
+    J: mix(iris, LASH, 0.5), I: iris, L: mix(iris, CREAM, 0.32), K: '#1a1314', H: CREAM,
+  };
   for (const side of [-1, 1]) {
     const ex = CX + side * 9;
-    if (frame === 2) {
-      for (let i = -4; i <= 4; i++) p.set(ex + i, EYE_Y + (Math.abs(i) === 4 ? -1 : 0), LASH);
-      for (let i = -3; i <= 3; i++) p.set(ex + i, EYE_Y + 1, skin[2]);
-      continue;
-    }
-    for (let i = -4; i <= 4; i++) p.set(ex + i, EYE_Y - 3, LASH);
-    p.set(ex + side * 5, EYE_Y - 2, LASH);
-    for (let y = EYE_Y - 2; y <= EYE_Y; y++)
-      for (let i = -3; i <= 3; i++) p.set(ex + i, y, Math.abs(i) === 3 ? mix(SCLERA, skin[2], 0.45) : SCLERA);
-    for (let y = EYE_Y - 2; y <= EYE_Y + 1; y++)
-      for (let i = -1; i <= 1; i++) p.set(ex + i, y, y === EYE_Y + 1 ? mix(spec.eyes, LASH, 0.45) : spec.eyes);
-    p.set(ex, EYE_Y - 1, LASH); p.set(ex, EYE_Y, LASH);
-    p.set(ex - 1, EYE_Y - 2, C.cream);
-    for (let i = -3; i <= 3; i++) if (Math.abs(i) > 1) p.set(ex + i, EYE_Y + 1, skin[2]);
+    const rows = frame === 2 ? (side < 0 ? EYE_SHUT : mirror(EYE_SHUT)) : side < 0 ? EYE : EYE_R;
+    stamp(p, ex - 5, EYE_Y - 4, rows, eyeKey);
   }
 
   // ---- Nose.
-  for (let y = EYE_Y + 2; y < NOSE_Y - 1; y++) p.set(CX + 2, y, skin[2]);
-  for (let i = -3; i <= 3; i++) p.set(CX + i, NOSE_Y, skin[2]);
-  p.set(CX - 2, NOSE_Y, skin[3]); p.set(CX + 2, NOSE_Y, skin[3]);
-  p.set(CX - 1, NOSE_Y - 2, skin[0]); p.set(CX + 3, NOSE_Y - 1, skin[2]);
+  stamp(p, CX - 2, NOSE_Y - 6, NOSE, { h: skin[0], s: skin[2], d: skin[3] });
 
-  // ---- Beard (drawn before the mouth so the mouth stays visible).
+  // ---- Beard (before the mouth so the mouth stays visible).
   if (spec.beard !== 'none') {
     const full = spec.beard === 'full';
     const bottom = full ? 90 : CHIN_Y + 2;
@@ -282,33 +379,35 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
         const moustache = y >= NOSE_Y + 2 && y <= MOUTH_Y - 1 && Math.abs(dx) <= 9;
         if (!(side || lower || moustache)) continue;
         if (!full && y < NOSE_Y && !side) continue;
-        const light = -(dx / W) * 0.8 + (bayer(x, y) - 0.5) * 0.2;
-        let t = light > 0.45 ? 0 : light > -0.35 ? 1 : 2;
+        const nx = dx / (W + 3);
+        const ny = (y - 70) / 30;
+        const d = lightOf(nx, ny, Math.sqrt(Math.max(0.05, 1 - nx * nx - ny * ny)));
+        let t = d > 0.88 ? 0 : d > 0.58 ? 1 : d > 0.25 ? 2 : 3;
         if (full) {
-          t = curl(x, y, t);
+          t = curlTone(x, y, t, 6);
           if (y > CHIN_Y + 10 && t < 3) t++;
         } else {
-          // Short beard: solid, with a soft stubble edge where it meets the cheeks.
-          const edge = y < NOSE_Y + 3 || (y < MOUTH_Y && Math.abs(dx) > W - 6 && Math.abs(dx) < W - 3);
-          if (edge && (x + y) % 2 === 0) { p.set(x, y, skin[2]); continue; }
-          if ((x + (y >> 1)) % 5 === 0) t = Math.min(3, t + 1);
-          if (hash(x, y) > 0.93) t = Math.max(0, t - 1);
+          // Short beard: a soft edge of skin shade where it meets the cheeks, then downward clumps.
+          const edgeTop = y === 48 || y === NOSE_Y + 3;
+          if (edgeTop && !moustache) { p.set(x, y, skin[2]); continue; }
+          // Clumps of uneven width and length, so the beard never reads as stripes.
+          const col = Math.floor((x + 40) / 4);
+          const u = (x + 40) / 4 - col;
+          const tip = MOUTH_Y + 3 + Math.floor(hash(col, 5) * 8);
+          if (u > 0.82 && y > tip && y < CHIN_Y - 1) t = Math.min(3, t + 1);
+          else if (u < 0.26 && t > 0 && y > MOUTH_Y + 2 && hash(col, 9) > 0.4) t -= 1;
         }
-        p.set(x, y, hair[t]);
+        p.set(x, y, beard[t]);
       }
   }
 
   // ---- Mouth.
-  const lipDark = mix(skin[3], '#4a2420', 0.45);
-  if (frame === 1) {
-    for (let i = -5; i <= 5; i++) p.set(CX + i, MOUTH_Y - 1, lipDark);
-    for (let y = MOUTH_Y; y <= MOUTH_Y + 1; y++) for (let i = -4; i <= 4; i++) p.set(CX + i, y, '#3b2420');
-    for (let i = -2; i <= 2; i++) p.set(CX + i, MOUTH_Y, SCLERA);
-    for (let i = -3; i <= 3; i++) p.set(CX + i, MOUTH_Y + 2, mix(skin[2], '#a35a4c', 0.3));
-  } else {
-    for (let i = -5; i <= 5; i++) p.set(CX + i, MOUTH_Y, lipDark);
-    for (let i = -3; i <= 3; i++) p.set(CX + i, MOUTH_Y + 1, mix(skin[2], '#a35a4c', 0.3));
-  }
+  const lip = mix(skin[3], '#6e2a26', 0.4);
+  const mouthKey = {
+    m: lip, n: mix(lip, skin[2], 0.5), l: mix(skin[1], '#b8604f', 0.28), s: skin[2],
+    M: '#3b2220', T: SCLERA,
+  };
+  stamp(p, CX - 5, MOUTH_Y, frame === 1 ? MOUTH_TALK : MOUTH, mouthKey);
 
-  return p.outline(C.outline);
+  return selout(p, 0.62);
 }

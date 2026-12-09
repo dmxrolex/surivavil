@@ -24,21 +24,21 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
   ['Drawing the survivors', (scene) => {
     const t = LOOKS.torin, o = LOOKS.obren, l = LOOKS.leoric;
     registerFrames(scene, 'torin', [
-      drawCharacter(t, { facing: 'up', bob: 0, pick: 'up' }),
-      drawCharacter(t, { facing: 'up', bob: 0, pick: 'down' }),
-      drawCharacter(t, { facing: 'up', bob: 0 }),
-      drawCharacter(t, { facing: 'down', bob: 0, blink: false }),
+      drawCharacter(t, { facing: 'up', pick: 'up' }),
+      drawCharacter(t, { facing: 'up', pick: 'down' }),
+      drawCharacter(t, { facing: 'up' }),
+      drawCharacter(t, { facing: 'down' }),
     ]);
     registerFrames(scene, 'obren', [
-      drawCharacter(o, { facing: 'down', bob: 0, blink: false, holdOre: true }),
-      drawCharacter(o, { facing: 'down', bob: 1, blink: false, holdOre: true, oreGlint: true }),
-      drawCharacter(o, { facing: 'down', bob: 0, blink: true, holdOre: true }),
-      drawCharacter(o, { facing: 'down', bob: 0, blink: false }),
+      drawCharacter(o, { facing: 'down', carry: true }),
+      drawCharacter(o, { facing: 'down', carry: true, glint: true }),
+      drawCharacter(o, { facing: 'down', carry: true, blink: true }),
+      drawCharacter(o, { facing: 'down' }),
     ]);
     registerFrames(scene, 'leoric', [
-      drawCharacter(l, { facing: 'down', bob: 0, blink: false, hammer: 'up' }),
-      drawCharacter(l, { facing: 'down', bob: 0, blink: false, hammer: 'down' }),
-      drawCharacter(l, { facing: 'down', bob: 0, blink: true, hammer: 'down' }),
+      drawCharacter(l, { facing: 'down', hammer: 'up' }),
+      drawCharacter(l, { facing: 'down', hammer: 'down' }),
+      drawCharacter(l, { facing: 'down', hammer: 'down', blink: true }),
     ]);
     if (scene.anims.exists('torin-mine')) scene.anims.remove('torin-mine');
     scene.anims.create({

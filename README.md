@@ -19,6 +19,8 @@ npm run dev
 
 Then open the address it prints (usually http://localhost:5173).
 
+To look at every character sprite and portrait up close, open http://localhost:5173/tools/gallery.html while the dev server runs.
+
 ## Controls (so far)
 
 | Key | Action |
