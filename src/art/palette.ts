@@ -38,9 +38,6 @@ export function toU32(hex: string, alpha = 255): number {
   return v;
 }
 
-export function toNum(hex: string): number {
-  return parseInt(hex.slice(1), 16);
-}
 
 /** Flat mix of two colours (used to make fixed dimmed palette entries, not gradients). */
 export function mix(a: string, b: string, t: number): string {

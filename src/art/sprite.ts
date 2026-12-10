@@ -34,20 +34,6 @@ export interface Paint {
 
 const INK = '#17120f';
 
-export function compose(w: number, h: number, ox: number, oy: number, layers: Layer[]): string[][] {
-  const cells: string[][] = Array.from({ length: h }, () => Array<string>(w).fill('.'));
-  for (const { g, x = 0, y = 0 } of layers)
-    g.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        const c = row[i];
-        if (c === '.') continue;
-        const tx = ox + x + i, ty = oy + y + j;
-        if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
-        cells[ty][tx] = c === '_' ? '.' : c; // '_' cuts a hole
-      }
-    });
-  return cells;
-}
 
 export function render(cells: string[][], paint: Paint, groundY = -1): PixelCanvas {
   const h = cells.length, w = cells[0].length;

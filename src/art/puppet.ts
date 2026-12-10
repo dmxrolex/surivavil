@@ -16,7 +16,6 @@ import { mix } from './palette';
  */
 
 export type V = [number, number, number];
-export const v3 = (x: number, y: number, z: number): V => [x, y, z];
 export const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const mul = (a: V, s: number): V => [a[0] * s, a[1] * s, a[2] * s];

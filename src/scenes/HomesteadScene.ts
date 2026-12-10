@@ -1,9 +1,5 @@
 import Phaser from 'phaser';
 import { TILE, type BakedMap } from '../art/tiles';
-import { PAINT_SCALE } from '../art/paint';
-
-/** Painted sprites are drawn at PAINT_SCALE times world resolution. */
-const K = 1 / PAINT_SCALE;
 import { HOLLOW } from '../story/maps';
 import { StoryBase, type Actor, type Line } from '../story/StoryBase';
 import { ambient, music, sfx, type Surface } from '../audio/sound';
@@ -40,7 +36,6 @@ export class HomesteadScene extends StoryBase {
   private plots = new Map<string, PlotView>();
   private cursor!: Phaser.GameObjects.Image;
   private roof!: Phaser.GameObjects.Image;
-  private shadows = new Map<Actor, Phaser.GameObjects.Image>();
   private inside!: Phaser.Geom.Rectangle;
   private shade!: Phaser.GameObjects.Rectangle;
   private swinging = false;
@@ -71,31 +66,29 @@ export class HomesteadScene extends StoryBase {
     this.save.inv = this.inv.slots;
     this.minute = this.save.tut === 0 && this.save.day === 1 ? 8 * 60 : DAY_START;
     this.plots.clear();
-    this.shadows.clear();
     this.warned = false;
     this.sleeping = false;
     this.swinging = false;
     this.pack = undefined;
 
-    this.w(this.add.image(0, 0, 'map-hollow').setOrigin(0).setScale(K).setDepth(-1000));
+    this.w(this.add.image(0, 0, 'map-hollow').setOrigin(0).setDepth(-1000));
     for (const o of HOLLOW.objects) {
-      const img = this.w(this.add.sprite(o.x, o.y, o.tex, o.frame).setOrigin(0.5, 1).setScale(K).setDepth(o.flat ? -900 : o.y));
+      const img = this.w(this.add.sprite(o.x, o.y, o.tex, o.frame).setOrigin(0.5, 1).setDepth(o.flat ? -900 : o.y));
       if (o.anim) img.play(o.anim);
       if (o.block) this.block(o.x, o.y, o.block[0], o.block[1]);
     }
-    this.cursor = this.w(this.add.image(0, 0, 'cursor').setOrigin(0).setScale(K).setDepth(-850).setVisible(false));
+    this.cursor = this.w(this.add.image(0, 0, 'cursor').setOrigin(0).setDepth(-850).setVisible(false));
     this.shade = this.w(this.add.rectangle(0, 0, W, H, 0xffffff).setOrigin(0).setDepth(4500).setBlendMode(Phaser.BlendModes.MULTIPLY));
 
     this.buildNodes();
     for (const [x, y, v] of HOLLOW.bushes) {
-      this.w(this.add.image(x + 1, y - 1, 'soft-shadow').setScale(K * 0.8, K * 0.7).setDepth(-890));
-      this.w(this.add.image(x, y, 'bush', String(v)).setOrigin(0.5, 1).setScale(K).setDepth(y));
+      this.w(this.add.image(x, y, 'bush', String(v)).setOrigin(0.5, 1).setDepth(y));
       this.block(x, y, 16, 5);
     }
     // The cabin from outside. Its roof lifts away while Jonas is indoors.
     const cab = HOLLOW.cabin;
     const bottom = (cab.r + cab.h) * TILE;
-    this.roof = this.w(this.add.image((cab.c + cab.w / 2) * TILE, bottom, 'house').setOrigin(0.5, 1).setScale(K).setDepth(bottom));
+    this.roof = this.w(this.add.image((cab.c + cab.w / 2) * TILE, bottom, 'house').setOrigin(0.5, 1).setDepth(bottom));
     this.inside = new Phaser.Geom.Rectangle((cab.c + 1) * TILE, (cab.r + 1) * TILE, (cab.w - 2) * TILE, (cab.h - 1) * TILE - 4);
     for (const key of Object.keys(this.save.farm)) this.drawPlot(key);
     this.buildBar();
@@ -273,8 +266,7 @@ export class HomesteadScene extends StoryBase {
     const day = this.save.day;
     this.trees = HOLLOW.trees.map(([x, y], i) => {
       const cut = this.save.trees[i] ?? null;
-      this.w(this.add.image(x + 3, y - 2, 'soft-shadow').setScale(K * 1.5, K * 1.2).setDepth(-890));
-      const sprite = this.w(this.add.image(x, y, 'oak', String(i % 3)).setOrigin(0.5, 1).setScale(K).setDepth(y));
+      const sprite = this.w(this.add.image(x, y, 'oak', String(i % 3)).setOrigin(0.5, 1).setDepth(y));
       const t: Tree = { x, y, sprite, hp: 0 };
       this.showTree(t, cut === null ? 'tree' : day - cut >= Math.ceil(TREE_REGROW / 2) ? 'young' : 'stump', i);
       return t;
@@ -303,7 +295,7 @@ export class HomesteadScene extends StoryBase {
   }
 
   private showRock(r: Rock): void {
-    r.sprite = this.w(this.add.image(r.x, r.y, 'boulder', String(r.v)).setOrigin(0.5, 1).setScale(K).setDepth(r.y));
+    r.sprite = this.w(this.add.image(r.x, r.y, 'boulder', String(r.v)).setOrigin(0.5, 1).setDepth(r.y));
     r.hp = ROCK_HITS;
     this.block(r.x, r.y, 18, 8);
     r.block = this.blocks[this.blocks.length - 1];
@@ -327,12 +319,12 @@ export class HomesteadScene extends StoryBase {
       return;
     }
     if (!v) {
-      v = { soil: this.w(this.add.image(c * TILE, r * TILE, 'soil', '0').setOrigin(0).setScale(K).setDepth(-950)) };
+      v = { soil: this.w(this.add.image(c * TILE, r * TILE, 'soil', '0').setOrigin(0).setDepth(-950)) };
       this.plots.set(key, v);
     }
     v.soil.setFrame(p.wet ? '1' : '0');
     if (p.crop) {
-      v.crop ??= this.w(this.add.image(c * TILE + 8, r * TILE + 15, `crop-${p.crop.id}`, '0').setOrigin(0.5, 1).setScale(K).setDepth(r * TILE + 15));
+      v.crop ??= this.w(this.add.image(c * TILE + 8, r * TILE + 15, `crop-${p.crop.id}`, '0').setOrigin(0.5, 1).setDepth(r * TILE + 15));
       v.crop.setTexture(`crop-${p.crop.id}`, String(this.stage(p)));
     } else {
       v.crop?.destroy();
@@ -460,7 +452,7 @@ export class HomesteadScene extends StoryBase {
     const i = this.trees.indexOf(t);
     const away = this.you!.sprite.x < t.x ? 1 : -1;
     sfx('fell');
-    const fallen = this.w(this.add.image(t.x, t.y, 'oak', String(i % 3)).setOrigin(0.5, 1).setScale(K).setDepth(t.y));
+    const fallen = this.w(this.add.image(t.x, t.y, 'oak', String(i % 3)).setOrigin(0.5, 1).setDepth(t.y));
     this.save.trees[i] = this.save.day;
     this.showTree(t, 'stump', i);
     this.tweens.add({
@@ -569,12 +561,6 @@ export class HomesteadScene extends StoryBase {
     if (show) this.cursor.setPosition(at!.c * TILE, at!.r * TILE);
     // Trees go see-through when Jonas walks behind them.
     const me = this.you.sprite;
-    for (const a of Object.values(this.actors)) {
-      if (!a) continue;
-      let sh = this.shadows.get(a);
-      if (!sh) { sh = this.w(this.add.image(0, 0, 'soft-shadow').setScale(K * 0.62)); this.shadows.set(a, sh); }
-      sh.setPosition(a.sprite.x, a.sprite.y - 1).setDepth(a.sprite.y - 0.5).setVisible(a.sprite.visible);
-    }
     const indoors = this.inside.contains(me.x, me.y);
     this.roof.setAlpha(Phaser.Math.Linear(this.roof.alpha, indoors ? 0 : 1, Math.min(1, dt / 120)));
     for (const tr of this.trees) {
