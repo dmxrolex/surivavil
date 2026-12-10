@@ -326,3 +326,61 @@ export function music(vol: number, rate = 1, fade = 2.5): void {
   src.start();
   song = { src, g };
 }
+
+// ---------------------------------------------------------------- narrator voice
+
+/**
+ * The narrator's recorded lines live in public/vo, one file per line, named
+ * by a hash of the line's text (built by tools/build_vo.py). A line with no
+ * file is simply read in silence.
+ */
+let narratorOn = localStorage.getItem('titan-narrator') !== 'off';
+const narration = new Map<string, Promise<AudioBuffer | null>>();
+
+/** FNV-1a over UTF-16 code units; must match line_id() in tools/build_vo.py. */
+function voiceId(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+export function narratorVoice(): boolean { return narratorOn; }
+
+export function setNarratorVoice(on: boolean): void {
+  narratorOn = on;
+  localStorage.setItem('titan-narrator', on ? 'on' : 'off');
+}
+
+/** Fetches and decodes a narrator line ahead of time. Resolves null if there is none. */
+export function loadNarration(text: string): Promise<AudioBuffer | null> {
+  let p = narration.get(text);
+  if (!p) {
+    const a = audio();
+    if (!a) return Promise.resolve(null);
+    p = fetch(`vo/${voiceId(text)}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+      .then((d) => a.decodeAudioData(d))
+      .catch(() => null);
+    narration.set(text, p);
+  }
+  return p;
+}
+
+/** Plays a loaded narrator line. Returns a stop that fades it out quickly. */
+export function playNarration(buf: AudioBuffer): () => void {
+  const a = audio();
+  if (!a || !master || !narratorOn) return () => {};
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const g = a.createGain();
+  g.gain.value = 1.1;
+  src.connect(g).connect(master);
+  src.start();
+  return () => {
+    const t = a.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(g.gain.value, t);
+    g.gain.linearRampToValueAtTime(0, t + 0.15);
+    src.stop(t + 0.2);
+  };
+}
