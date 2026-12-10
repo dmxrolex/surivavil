@@ -43,6 +43,18 @@ SOURCES = {
     'crickets':   FS + '451/451570_612689-hq.mp3',     # freesound.org/s/451570  "crickets residential night" by kyles
     'dig':        FS + '618/618316_13093778-hq.mp3',   # freesound.org/s/618316  "digging - bird seed with a trowel" by chonkdonk
     'pour':       FS + '739/739415_6617261-hq.mp3',    # freesound.org/s/739415  "Watering Plant" by om.satalkar
+    # The seventh stone, the Engine and the story book.
+    'bowl':       FS + '271/271370_5159066-hq.mp3',    # freesound.org/s/271370  "singing bowl strike sound" by inoshirodesign
+    'gem':        FS + '878/878614_19512113-hq.mp3',   # freesound.org/s/878614  "Gem Sparkle" by Qvantor
+    'rock_wood':  FS + '319/319226_3443504-hq.mp3',    # freesound.org/s/319226  "Single rock hitting wood" by worthahep88
+    'clockwork':  FS + '698/698991_4452941-hq.mp3',    # freesound.org/s/698991  "Clockwork motor" by robindouglasjohnson
+    'gear':       FS + '315/315753_3200265-hq.mp3',    # freesound.org/s/315753  "Running Gear" by Vurca
+    'shimmer':    FS + '632/632344_12672694-hq.mp3',   # freesound.org/s/632344  "Shimmer" by adh.dreaming
+    # Menus and choices.
+    'ui_wood':    FS + '878/878238_19512113-hq.mp3',   # freesound.org/s/878238  "UI Click Wooden" by Qvantor
+    'ui_confirm': FS + '851/851556_18681946-hq.mp3',   # freesound.org/s/851556  "UI Menu Click Reverb - Soft Confirm Click" by TommasoMotteran
+    'ui_swish':   FS + '878/878248_19512113-hq.mp3',   # freesound.org/s/878248  "UI Hover Micro Swish" by Qvantor
+    'ui_warm':    FS + '883/883407_19205925-hq.mp3',   # freesound.org/s/883407  "Warm_UI_Click_6" by SignatureSoundsOrg
     'kenney':     'https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip',  # Kenney "RPG sounds", CC0
     # Music (CC0): "Catmint" by Kistol, opengameart.org/content/catmint (the looped version).
     'catmint':    'https://opengameart.org/sites/default/files/catmint_in_c_major_looped.ogg',
@@ -53,7 +65,7 @@ MUSIC = {
     'theme': 'catmint',
 }
 
-# name -> (source, start s, length s, fade-out s, gain to peak dB)
+# name -> (source, start s, length s, fade-out s, gain to peak dB[, fade-in s])
 CUTS = {
     'step-dirt-1': ('step_dirt', 0.02, 0.42, 0.12, -9), 'step-dirt-2': ('step_dirt', 2.01, 0.5, 0.15, -9),
     'step-dirt-3': ('step_dirt', 4.00, 0.46, 0.14, -9), 'step-dirt-4': ('step_dirt', 6.01, 0.4, 0.12, -9),
@@ -79,6 +91,17 @@ CUTS = {
     'chop': ('kenney:chop', 0, 0.5, 0.2, -5),
     'dig-1': ('dig', 1.90, 0.36, 0.12, -6), 'dig-2': ('dig', 3.86, 0.32, 0.1, -6), 'dig-3': ('dig', 5.60, 0.40, 0.12, -6),
     'water': ('pour', 3.4, 1.5, 0.5, -8),
+    # The seventh stone: a tap of stone on wood, the latch of the socket, a singing bowl and a glint.
+    'stone-tap': ('rock_wood', 0.15, 0.3, 0.12, -6), 'latch': ('kenney:metalLatch', 0, 0.3, 0.12, -8),
+    'bowl': ('bowl', 0.0, 6.2, 2.5, -5), 'gem': ('gem', 0.0, 2.3, 1.0, -9),
+    # The Engine turning over: gears winding up out of silence.
+    'engine-wake': ('gear', 0.4, 6.0, 2.0, -7, 1.6),
+    'shimmer': ('shimmer', 0.0, 3.2, 1.6, -10),
+    'book-open': ('kenney:bookOpen', 0, 0.3, 0.1, -8), 'book-close': ('kenney:bookClose', 0, 0.3, 0.12, -7),
+    'book-place': ('kenney:bookPlace1', 0, 0.3, 0.12, -8),
+    'page-2': ('kenney:bookFlip2', 0, 0.45, 0.15, -8), 'page-3': ('kenney:bookFlip3', 0, 0.3, 0.12, -8),
+    'ui-wood': ('ui_wood', 0, 0.22, 0.1, -12), 'ui-confirm': ('ui_confirm', 0, 1.2, 0.7, -9),
+    'ui-swish': ('ui_swish', 0, 0.24, 0.1, -14), 'ui-warm': ('ui_warm', 0, 0.7, 0.35, -13),
 }
 # Seamless loops: name -> (source, start s, length s, crossfade s, loudness as RMS dB)
 LOOPS = {
@@ -87,6 +110,7 @@ LOOPS = {
     'amb-fire': ('fire', 2.0, 24.0, 3.0, -28),
     'amb-meadow': ('meadow', 20.0, 40.0, 3.0, -30),
     'amb-night': ('crickets', 4.0, 40.0, 3.0, -32),
+    'amb-engine': ('clockwork', 6.0, 16.0, 2.0, -32),
 }
 
 
@@ -133,10 +157,10 @@ def write(name, x, peak_db, rms_db=None):
 def main():
     cache = {}
     get = lambda s: cache.setdefault(s, load(s))
-    for name, (src, start, length, fade, peak) in CUTS.items():
+    for name, (src, start, length, fade, peak, *rest) in CUTS.items():
         x = get(src)[int(start * SR):int((start + length) * SR)].copy()
-        n_in, n_out = int(0.006 * SR), min(len(x), int(fade * SR))
-        x[:n_in] *= np.linspace(0, 1, n_in)
+        n_in, n_out = int((rest[0] if rest else 0.006) * SR), min(len(x), int(fade * SR))
+        x[:n_in] *= np.linspace(0, 1, n_in) ** (2 if rest else 1)
         x[-n_out:] *= np.linspace(1, 0, n_out) ** 2
         write(name, x, peak)
     for name, (src, start, length, xf, peak) in LOOPS.items():

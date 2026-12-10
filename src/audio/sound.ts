@@ -9,11 +9,12 @@
  */
 import type { Speaker } from '../story/StoryBase';
 
-export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin' | 'hearth' | 'meadow' | 'night';
+export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin' | 'hearth' | 'workshop' | 'meadow' | 'night';
 export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'page' | 'pickup' | 'pot'
   | 'letter-open' | 'letter-close' | 'objective'
   | 'chop' | 'fell' | 'dig' | 'water' | 'break' | 'harvest' | 'swing' | 'bump'
-  | 'ui-move' | 'ui-ok' | 'ui-open' | 'ui-next' | 'book-open' | 'book-close' | 'page-turn' | 'gold';
+  | 'ui-move' | 'ui-ok' | 'ui-open' | 'ui-next' | 'book-open' | 'book-close' | 'page-turn' | 'gold'
+  | 'stone-set' | 'engine-wake' | 'set-down' | 'box-open';
 export type Surface = 'dirt' | 'wood' | 'stone';
 export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath';
 
@@ -23,6 +24,8 @@ const FILES = [
   'pick-1', 'pick-2', 'pick-3', 'rumble', 'crack', 'hm-low', 'hm-think', 'hm-high', 'sigh', 'breath', 'gasp', 'laugh',
   'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire', 'theme',
   'chop', 'dig-1', 'dig-2', 'dig-3', 'water', 'amb-meadow', 'amb-night',
+  'stone-tap', 'latch', 'bowl', 'gem', 'engine-wake', 'amb-engine', 'shimmer',
+  'book-open', 'book-close', 'book-place', 'page-2', 'page-3', 'ui-wood', 'ui-confirm', 'ui-swish', 'ui-warm',
 ] as const;
 type File = (typeof FILES)[number];
 
@@ -117,6 +120,8 @@ const BEDS: Record<Exclude<Ambient, 'none'>, [File, number][]> = {
   wind: [['amb-wind', 0.55], ['amb-fire', 0.25]],
   ruin: [['amb-wind', 0.3], ['amb-fire', 0.45]],
   hearth: [['amb-fire', 0.18]],
+  // Gorr's workshop: the stove, and the Engine model's clockwork turning softly.
+  workshop: [['amb-fire', 0.16], ['amb-engine', 0.3]],
   meadow: [['amb-meadow', 0.5], ['amb-wind', 0.08]],
   night: [['amb-night', 0.45]],
 };
@@ -181,55 +186,24 @@ export function sfx(name: Sfx): void {
     case 'harvest': play(pick(['dig-1', 'dig-2'] as const), { vol: 0.4, rate: 1.3 }); play('pickup', { vol: 0.6, delay: 0.08 }); break;
     case 'swing': play('paper-2', { vol: 0.14, rate: 1.9 }); break;
     case 'bump': play('thud', { vol: 0.35, rate: 1.4 }); break;
-    case 'ui-move': tick(); break;
-    case 'ui-ok': pluck([[587.3, 0], [880, 0.07]], 0.09); play('paper-1', { vol: 0.12, rate: 1.5 }); break;
-    case 'ui-open': pluck([[440, 0], [554.4, 0.05], [659.3, 0.1]], 0.035, 0.5); break;
-    case 'ui-next': pluck([[784, 0]], 0.025, 0.18); break;
-    case 'book-open': play('thud', { vol: 0.28, rate: 1.7 }); play('page', { vol: 0.55, rate: 0.85, delay: 0.12 }); break;
-    case 'book-close': play('thud', { vol: 0.35, rate: 1.5 }); play('paper-handle', { vol: 0.2 }); break;
-    case 'page-turn': play('page', { vol: 0.7, rate: vary(0.06) }); break;
-    case 'gold': pluck([[1318.5, 0], [1568, 0.09], [1975.5, 0.18], [2637, 0.3]], 0.03, 1.4); break;
-  }
-}
-
-/** A soft wooden tick for moving through a list: a short click of filtered noise and a high blip. */
-function tick(): void {
-  const a = audio();
-  if (!a || !master) return;
-  const t = a.currentTime;
-  const len = Math.floor(a.sampleRate * 0.03);
-  const buf = a.createBuffer(1, len, a.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
-  const n = a.createBufferSource();
-  n.buffer = buf;
-  const bp = a.createBiquadFilter();
-  bp.type = 'bandpass'; bp.frequency.value = 2400 * vary(0.05); bp.Q.value = 3;
-  const g = a.createGain();
-  g.gain.value = 0.5;
-  n.connect(bp).connect(g).connect(master);
-  n.start(t);
-  pluck([[1244.5 * vary(0.01), 0]], 0.03, 0.08);
-}
-
-/** Soft plucked notes [frequency, delay]: warm triangle tones that ring out and fade. */
-function pluck(notes: [number, number][], vol: number, ring = 0.35): void {
-  const a = audio();
-  if (!a || !master) return;
-  const t = a.currentTime;
-  for (const [f, d] of notes) {
-    const o = a.createOscillator();
-    o.type = 'triangle';
-    o.frequency.value = f;
-    const lp = a.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = f * 3;
-    const g = a.createGain();
-    g.gain.setValueAtTime(0, t + d);
-    g.gain.linearRampToValueAtTime(vol, t + d + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + d + ring);
-    o.connect(lp).connect(g).connect(master);
-    o.start(t + d);
-    o.stop(t + d + ring + 0.05);
+    case 'ui-move': play('ui-wood', { vol: 0.5, rate: vary(0.04) }); break;
+    case 'ui-ok': play('ui-confirm', { vol: 0.55 }); play('ui-wood', { vol: 0.3, rate: 0.8 }); break;
+    case 'ui-open': play('ui-swish', { vol: 0.45 }); break;
+    case 'ui-next': play('ui-warm', { vol: 0.3, rate: vary(0.03) }); break;
+    // A heavy book set down, its cover lifting, the first leaves falling open.
+    case 'book-open': play('book-place', { vol: 0.6, rate: 0.85 }); play('book-open', { vol: 0.8, rate: 0.9, delay: 0.18 }); play('page-3', { vol: 0.35, delay: 0.42 }); break;
+    case 'book-close': play('book-close', { vol: 0.75 }); break;
+    case 'page-turn': play(pick(['page-2', 'page'] as const), { vol: 0.7, rate: vary(0.05) }); break;
+    case 'gold': play('shimmer', { vol: 0.5 }); play('gem', { vol: 0.25, delay: 0.15 }); break;
+    // The seventh stone: set down, locked in, and the Engine answers with a long clear ring.
+    case 'stone-set':
+      play('stone-tap', { vol: 0.75 }); play('latch', { vol: 0.5, delay: 0.09 });
+      play('bowl', { vol: 0.85, delay: 0.14 }); play('gem', { vol: 0.45, delay: 0.3 });
+      break;
+    case 'set-down': play('book-place', { vol: 0.7, rate: 0.8 }); break;
+    // Edwin's box: the clasp, and the stone's faint glint inside.
+    case 'box-open': play('latch', { vol: 0.45, rate: 1.1 }); play('gem', { vol: 0.35, delay: 0.2 }); play('bowl', { vol: 0.2, rate: 1.5, delay: 0.25 }); break;
+    case 'engine-wake': play('engine-wake', { vol: 0.7 }); play('bowl', { vol: 0.35, rate: 0.5, delay: 0.8 }); break;
   }
 }
 

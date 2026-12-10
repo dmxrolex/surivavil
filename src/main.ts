@@ -19,6 +19,7 @@ import { StoryScene } from './scenes/StoryScene';
 import { FieldScene } from './scenes/FieldScene';
 import { HomesteadScene } from './scenes/HomesteadScene';
 import { GorrScene } from './scenes/GorrScene';
+import { installFrames } from './ui/frames';
 
 // The world is pixel art drawn at 1280x720 (scenes lay out in 640x360 units).
 // The UI is real HTML on top, so text and rounded cards stay sharp.
@@ -35,6 +36,7 @@ const game = new Phaser.Game({
 });
 
 keepRunning(game);
+installFrames();
 
 /**
  * The game keeps going when the window loses focus or the tab is hidden:

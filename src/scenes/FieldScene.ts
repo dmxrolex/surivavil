@@ -352,19 +352,16 @@ export class FieldScene extends StoryBase {
     });
     const [cx, cy] = this.mark('collapse');
     this.addSpot({
-      x: cx, y: cy, r: 30, verb: 'Look at', label: 'the rockfall',
+      x: cx, y: cy, r: 30, verb: 'Look at', label: 'the rockfall', once: true,
       use: () => this.lines([
         { text: 'Behind this rock: the carts, the benches, the way they came in.', react: 'sigh' },
         { who: 'Jonas', text: 'We were never going to dig through that.' },
       ], { pan: false }),
     });
-    let talkedOb = false;
     this.addSpot({
-      x: ob.sprite.x, y: ob.sprite.y, r: 26, verb: 'Talk to', label: 'Ob',
+      x: ob.sprite.x, y: ob.sprite.y, r: 26, verb: 'Talk to', label: 'Ob', once: true,
       use: async () => {
         this.faceToward(ob, jonas.sprite.x, jonas.sprite.y);
-        if (talkedOb) { await this.say({ who: 'Ob', text: 'Go on. I’m right behind you.' }, { pan: false }); return; }
-        talkedOb = true;
         const pick = await this.choose(
           { who: 'Ob', text: 'Jonas... when we get up there. If it’s bad—' },
           ['It won’t be.', 'Then we face it together.', 'Say nothing.'], { pan: false },
@@ -382,7 +379,7 @@ export class FieldScene extends StoryBase {
       },
     });
     this.addSpot({
-      x: lauren.sprite.x, y: lauren.sprite.y, r: 26, verb: 'Talk to', label: 'Lauren',
+      x: lauren.sprite.x, y: lauren.sprite.y, r: 26, verb: 'Talk to', label: 'Lauren', once: true,
       use: async () => {
         this.faceToward(lauren, jonas.sprite.x, jonas.sprite.y);
         await this.lines([
@@ -486,7 +483,7 @@ export class FieldScene extends StoryBase {
     const f = this.flags();
     const spot = (mark: string, verb: string, label: string, run: () => Promise<void>) => {
       const [x, y] = this.mark(mark);
-      this.addSpot({ x, y, r: 28, verb, label, use: run });
+      this.addSpot({ x, y, r: 28, verb, label, once: true, use: run });
     };
     spot('well', 'Look at', 'the well', () => this.say({ text: 'The well rope burned through. The bucket is somewhere at the bottom.', react: 'hm' }, { pan: false }));
     spot('notice', 'Read', 'the notice', async () => {
@@ -498,7 +495,7 @@ export class FieldScene extends StoryBase {
       await this.say({ who: 'Jonas', text: 'Humming.', react: 'hm' }, { pan: false });
     });
     this.addSpot({
-      x: 560, y: 394, r: 30, verb: 'Look at', label: 'Pete’s bread cart',
+      x: 560, y: 394, r: 30, verb: 'Look at', label: 'Pete’s bread cart', once: true,
       use: () => this.say({ text: 'Pete’s bread cart. Sam was going to ride it to the square.', react: 'sigh' }, { pan: false }),
     });
     const [dx, dy] = this.mark('door');
@@ -589,7 +586,7 @@ export class FieldScene extends StoryBase {
     });
     const [bx, by] = at('bed');
     this.addSpot({
-      x: bx, y: by + 6, r: 26, verb: 'Look at', label: 'the children’s bed',
+      x: bx, y: by + 6, r: 26, verb: 'Look at', label: 'the children’s bed', once: true,
       use: () => this.say({ text: 'The bed Sam and Lily shared. They fought over the blanket every night.' }, { pan: false }),
     });
 

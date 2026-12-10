@@ -141,7 +141,7 @@ export class GorrScene extends StoryBase {
 
     const { gorr, yara } = this.buildLab();
     this.markBeat('lab');
-    ambient('hearth');
+    ambient('workshop');
     this.cameras.main.fadeIn(1600, 0, 0, 0);
     await this.caption('<span class="big">Doctor Gorr’s workshop. Midnight.</span>', 2600);
 
@@ -183,7 +183,7 @@ export class GorrScene extends StoryBase {
     };
 
     this.addSpot({
-      x: AT.bench[0], y: AT.bench[1] + 8, r: 26, verb: 'Read', label: 'your journal', marker: true,
+      x: AT.bench[0], y: AT.bench[1] + 8, r: 26, verb: 'Read', label: 'your journal', once: true, marker: true,
       use: async () => {
         await this.note(
           '<b>Day 10,958</b><br><br>The dust is not dust. It is the ground giving up. Deep down, the life of this world is running out, the way heat runs out of a stone left in the snow.' +
@@ -197,7 +197,7 @@ export class GorrScene extends StoryBase {
       },
     });
     this.addSpot({
-      x: AT.engine[0], y: AT.engine[1] + 4, r: 32, verb: 'Look at', label: 'the Engine', marker: true,
+      x: AT.engine[0], y: AT.engine[1] + 4, r: 32, verb: 'Look at', label: 'the Engine', once: true, marker: true,
       use: async () => {
         await this.lines([
           { who: 'Gorr', text: 'The Engine. Only the model, of course. The real one stands out on the plain, as tall as a church.' },
@@ -209,7 +209,7 @@ export class GorrScene extends StoryBase {
       },
     });
     this.addSpot({
-      x: AT.tray[0], y: AT.tray[1] + 6, r: 20, verb: 'Look at', label: 'the stones', marker: true,
+      x: AT.tray[0], y: AT.tray[1] + 6, r: 20, verb: 'Look at', label: 'the stones', once: true, marker: true,
       use: async () => {
         await this.lines([
           { who: 'Gorr', text: 'Six of them hum when I hold them. Warm, like something asleep.' },
@@ -219,21 +219,21 @@ export class GorrScene extends StoryBase {
       },
     });
     this.addSpot({
-      x: AT.window[0], y: AT.window[1], r: 24, verb: 'Look out of', label: 'the window',
+      x: AT.window[0], y: AT.window[1], r: 24, verb: 'Look out of', label: 'the window', once: true,
       use: () => this.lines([
         { who: 'Gorr', text: 'No stars again. There haven’t been any for six years.' },
         { who: 'Gorr', text: 'Yara was four the last time. She doesn’t remember them.' },
       ], { pan: false }),
     });
     this.addSpot({
-      x: AT.cabinet[0], y: AT.cabinet[1] + 8, r: 20, verb: 'Look at', label: 'the medicine',
+      x: AT.cabinet[0], y: AT.cabinet[1] + 8, r: 20, verb: 'Look at', label: 'the medicine', once: true,
       use: () => this.lines([
         { who: 'Gorr', text: 'Her medicine. Last winter it was one spoon a day. Now it’s three.' },
         { who: 'Gorr', text: '...The bottle’s nearly empty again.', react: 'sigh' },
       ], { pan: false }),
     });
     this.addSpot({
-      x: AT.stove[0], y: AT.stove[1] + 4, r: 20, verb: 'Warm your hands at', label: 'the stove',
+      x: AT.stove[0], y: AT.stove[1] + 4, r: 20, verb: 'Warm your hands at', label: 'the stove', once: true,
       use: () => this.lines([{ who: 'Gorr', text: 'The last of the coal. Edwin will send more. Edwin always sends more.' }], { pan: false }),
     });
     this.addSpot({
@@ -323,10 +323,10 @@ export class GorrScene extends StoryBase {
     await this.walkTo(edwin, [AT.box[0] + 6, AT.box[1] + 26]);
     this.face(edwin, 'up');
     this.haleBox = this.w(this.add.image(AT.box[0], AT.box[1], 'g-box', '0').setOrigin(0.5, 1).setDepth(AT.bench[1] + 1));
-    sfx('pickup');
+    sfx('set-down');
     await this.wait(600);
     this.haleBox.setFrame('1');
-    sfx('objective');
+    sfx('box-open');
     const glow = this.w(this.add.circle(AT.box[0], AT.box[1] - 2, 16, 0xc8b0ff, 0.18).setDepth(AT.bench[1] + 2).setBlendMode(Phaser.BlendModes.ADD));
     this.tweens.add({ targets: glow, alpha: { from: 0.12, to: 0.3 }, duration: 600, yoyo: true, repeat: -1 });
     this.faceToward(gorr, AT.box[0], AT.box[1]);
@@ -416,8 +416,9 @@ export class GorrScene extends StoryBase {
     const halo = this.w(this.add.circle(x, y, 7, 0xc8b0ff, 0.5).setDepth(AT.engine[1] + 2).setBlendMode(Phaser.BlendModes.ADD));
     this.tweens.add({ targets: halo, scale: { from: 0.6, to: 1.4 }, alpha: { from: 0.6, to: 0.2 }, duration: 520, yoyo: true, repeat: -1 });
     void lit;
-    sfx('objective');
+    sfx('stone-set');
     this.cameras.main.shake(300, 0.002);
+    this.time.delayedCall(1400, () => sfx('engine-wake'));
     await this.lines([
       { who: 'Gorr', text: 'Seven.' },
       { who: 'Gorr', text: 'Forgive me, Yara. If this is wrong, the wrong is mine.' },
