@@ -50,6 +50,9 @@ SOURCES = {
     'clockwork':  FS + '698/698991_4452941-hq.mp3',    # freesound.org/s/698991  "Clockwork motor" by robindouglasjohnson
     'gear':       FS + '315/315753_3200265-hq.mp3',    # freesound.org/s/315753  "Running Gear" by Vurca
     'shimmer':    FS + '632/632344_12672694-hq.mp3',   # freesound.org/s/632344  "Shimmer" by adh.dreaming
+    # Yara's cough.
+    'child_cough': FS + '395/395199_2883167-hq.mp3',  # freesound.org/s/395199  "Child Cough" by bvaudio
+    'girl_cough': FS + '425/425777_7179420-hq.mp3',   # freesound.org/s/425777  "Girl Cough" by thatkellytrna
     # Menus and choices.
     'ui_wood':    FS + '878/878238_19512113-hq.mp3',   # freesound.org/s/878238  "UI Click Wooden" by Qvantor
     'ui_confirm': FS + '851/851556_18681946-hq.mp3',   # freesound.org/s/851556  "UI Menu Click Reverb - Soft Confirm Click" by TommasoMotteran
@@ -100,6 +103,8 @@ CUTS = {
     'book-open': ('kenney:bookOpen', 0, 0.3, 0.1, -8), 'book-close': ('kenney:bookClose', 0, 0.3, 0.12, -7),
     'book-place': ('kenney:bookPlace1', 0, 0.3, 0.12, -8),
     'page-2': ('kenney:bookFlip2', 0, 0.45, 0.15, -8), 'page-3': ('kenney:bookFlip3', 0, 0.3, 0.12, -8),
+    'cough-1': ('child_cough', 0.02, 0.85, 0.35, -5), 'cough-2': ('child_cough', 0.97, 0.9, 0.35, -5),
+    'cough-3': ('child_cough', 1.97, 0.85, 0.35, -5), 'cough-4': ('girl_cough', 2.22, 1.15, 0.4, -6),
     'ui-wood': ('ui_wood', 0, 0.22, 0.1, -12), 'ui-confirm': ('ui_confirm', 0, 1.2, 0.7, -9),
     'ui-swish': ('ui_swish', 0, 0.24, 0.1, -14), 'ui-warm': ('ui_warm', 0, 0.7, 0.35, -13),
 }

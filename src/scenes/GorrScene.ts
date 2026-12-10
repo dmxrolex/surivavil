@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { StoryBase, ZOOM, type Actor } from '../story/StoryBase';
-import { ambient, react, sfx, type Surface } from '../audio/sound';
+import { ambient, coughFit, react, sfx, type Surface } from '../audio/sound';
 import { LAB_H, LAB_W, LAB_WALL, VISTA_H, VISTA_W } from '../art/gorr';
 import type { BakedMap } from '../art/tiles';
 import { resetFrom } from '../story/progress';
@@ -122,14 +122,14 @@ export class GorrScene extends StoryBase {
     return { gorr, yara };
   }
 
+  /** One coughing fit. It ends in exactly one place, so a second fit can follow cleanly. */
   private cough(yara: Actor, then: 'draw' | 'idle' = 'draw'): Promise<void> {
     return new Promise((res) => {
-      react('Yara', 'breath');
-      yara.sprite.setTexture('yara', '2').play('yara-cough');
-      yara.sprite.once('animationcomplete', () => res());
-      this.time.delayedCall(1700, () => {
+      coughFit();
+      yara.sprite.setTexture('yara', '2').play({ key: 'yara-cough', repeat: 0 });
+      yara.sprite.once('animationcomplete-yara-cough', () => {
         yara.sprite.play(then === 'draw' ? 'yara-draw' : 'yara-idle');
-        res();
+        this.time.delayedCall(then === 'idle' ? 350 : 0, res);
       });
     });
   }
@@ -398,6 +398,7 @@ export class GorrScene extends StoryBase {
     await this.say({ who: 'Gorr', text: 'Thirty years. And at the end of it, a stone I didn’t grow.', react: 'sigh' });
     const choice = await this.choose({ who: 'Gorr', text: 'If I wait, she may never see the spring.' }, ['Set Edwin’s stone in the Engine', 'Wait for your own stone']);
     if (choice === 1) {
+      react('Yara', 'cough');
       await this.say({ text: 'From the cot came a small, dry cough.' });
       react('Yara', 'breath');
       await this.wait(900);

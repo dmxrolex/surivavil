@@ -16,7 +16,7 @@ export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'p
   | 'ui-move' | 'ui-ok' | 'ui-open' | 'ui-next' | 'book-open' | 'book-close' | 'page-turn' | 'gold'
   | 'stone-set' | 'engine-wake' | 'set-down' | 'box-open';
 export type Surface = 'dirt' | 'wood' | 'stone';
-export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath';
+export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath' | 'cough';
 
 const FILES = [
   'step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4',
@@ -25,6 +25,7 @@ const FILES = [
   'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire', 'theme',
   'chop', 'dig-1', 'dig-2', 'dig-3', 'water', 'amb-meadow', 'amb-night',
   'stone-tap', 'latch', 'bowl', 'gem', 'engine-wake', 'amb-engine', 'shimmer',
+  'cough-1', 'cough-2', 'cough-3', 'cough-4',
   'book-open', 'book-close', 'book-place', 'page-2', 'page-3', 'ui-wood', 'ui-confirm', 'ui-swish', 'ui-warm',
 ] as const;
 type File = (typeof FILES)[number];
@@ -243,7 +244,27 @@ export function react(who: Speaker, kind: Reaction): void {
     case 'gasp': play('gasp', { vol: 0.8, rate }); break;
     case 'laugh': play('laugh', { vol: 0.6, rate }); break;
     case 'effort': play(pick(['effort-1', 'effort-2'] as const), { vol: 0.5, rate }); break;
+    case 'cough': cough(who === 'Yara' || who === 'Lily' || who === 'Sam' ? 1 : 0.78); break;
   }
+}
+
+let lastCough: File = 'cough-4';
+
+/** One recorded cough, never the same take twice in a row. `rate` lowers it for adults. */
+function cough(rate: number, vol = 0.75, delay = 0): void {
+  const takes = (['cough-1', 'cough-2', 'cough-3', 'cough-4'] as const).filter((t) => t !== lastCough);
+  lastCough = pick(takes);
+  play(lastCough, { vol, rate: rate * vary(0.04), delay });
+}
+
+/**
+ * A child's coughing fit, timed to Yara's coughing frames: a cough, a
+ * weaker one, then a thin breath in.
+ */
+export function coughFit(): void {
+  cough(1, 0.8, 0.22);
+  cough(1.04, 0.55, 0.66);
+  play('breath', { vol: 0.3, rate: 1.45, delay: 1.25 });
 }
 
 /**
