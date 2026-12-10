@@ -160,6 +160,6 @@ export class TitleScene extends Phaser.Scene {
     unmount(this.prompt);
     unmount(this.subtitle);
     this.cameras.main.fadeOut(900, 11, 12, 14);
-    this.cameras.main.once('camerafadeoutcomplete', () => (cont ? this.scene.start('Homestead') : this.scene.start('Field', { map: 'morning' })));
+    this.cameras.main.once('camerafadeoutcomplete', () => (cont ? this.scene.start('Homestead') : this.scene.start('Gorr')));
   }
 }

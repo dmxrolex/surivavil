@@ -33,6 +33,9 @@ const VOICES: Record<Speaker, { base: number; rate: number; hm: File }> = {
   Martha: { base: 262, rate: 1.14, hm: 'hm-high' },
   Lily: { base: 330, rate: 1.32, hm: 'hm-high' },
   Sam: { base: 370, rate: 1.42, hm: 'hm-high' },
+  Gorr: { base: 165, rate: 0.92, hm: 'hm-low' },
+  Yara: { base: 349, rate: 1.36, hm: 'hm-high' },
+  Edwin: { base: 175, rate: 0.95, hm: 'hm-think' },
 };
 
 let ctx: AudioContext | null = null;

@@ -10,6 +10,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { StoryScene } from './scenes/StoryScene';
 import { FieldScene } from './scenes/FieldScene';
 import { HomesteadScene } from './scenes/HomesteadScene';
+import { GorrScene } from './scenes/GorrScene';
 
 // The world renders at 640x360 and is scaled up with crisp pixels.
 // The UI is real HTML on top, so text and rounded cards stay sharp.
@@ -24,7 +25,7 @@ const game = new Phaser.Game({
   roundPixels: true,
   backgroundColor: '#16181c',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, TitleScene, StoryScene, FieldScene, HomesteadScene],
+  scene: [BootScene, TitleScene, StoryScene, FieldScene, HomesteadScene, GorrScene],
 });
 
 if (import.meta.env.DEV) (window as unknown as { __titan: Phaser.Game }).__titan = game;

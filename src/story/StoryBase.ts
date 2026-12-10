@@ -3,7 +3,7 @@ import { clearUI, el, ICON, mount, sheet, unmount } from '../ui/ui';
 import { DIRS, WALK_FRAMES, type Dir } from '../art/cast';
 import { music, react, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
 
-export type Speaker = 'Jonas' | 'Ob' | 'Lauren' | 'Martha' | 'Lily' | 'Sam';
+export type Speaker = 'Jonas' | 'Ob' | 'Lauren' | 'Martha' | 'Lily' | 'Sam' | 'Gorr' | 'Yara' | 'Edwin';
 /** One line of dialogue. No speaker means the narrator. `react` plays a wordless sound
  *  (a sigh, a laugh...) as the line starts: the speaker's, or Jonas's for narration. */
 export interface Line { who?: Speaker; text: string; auto?: number; react?: Reaction }
@@ -12,7 +12,7 @@ export interface Line { who?: Speaker; text: string; auto?: number; react?: Reac
 export interface Actor {
   sprite: Phaser.GameObjects.Sprite;
   /** Texture key of the walk sheet, e.g. 'jonas' uses 'jonas-walk'. */
-  name: 'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | 'sam';
+  name: 'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | 'sam' | 'gorr' | 'yara' | 'edwin';
   facing: Dir;
 }
 

@@ -29,7 +29,7 @@ export interface Character {
 export interface DressOpts {
   blink?: boolean;
   /** Tool or prop in the hands. */
-  hold?: 'pick' | 'hammer' | 'ore' | 'horse' | 'spoon';
+  hold?: 'pick' | 'hammer' | 'ore' | 'horse' | 'spoon' | 'crayon';
   glint?: boolean;
   /** Drawn large (portrait): big face parts and close-up textures. */
   big?: boolean;
@@ -211,6 +211,10 @@ function props(m: Model, r: Rig, o: DressOpts) {
     m.ellipsoid({ ...r.hips, o: add(h, [0, 2.2, 0.8]) }, [2.8, 1.3, 1.2], 'wood', 'toy');
     m.sphere(add(h, [2.4, 3.6, 0.8]), 1.1, 'wood', 'toy');
     for (const dx of [-1.8, 1.6]) m.cone(add(h, [dx, 1.4, 0.8]), add(h, [dx + (dx > 0 ? 0.7 : 0), -0.4, 0.8]), 0.5, 0.45, 'wood', 'toy');
+  }
+  if (o.hold === 'crayon') {
+    const h = r.hand[0];
+    m.cone(add(h, [0, 0.6, 0.4]), add(h, [0.8, -2.2, 1.6]), 0.45, 0.35, 'ribbon', 'crayon');
   }
   if (o.hold === 'spoon') {
     const h = r.hand[0];
@@ -425,7 +429,139 @@ const SAM: Character = {
   },
 };
 
-export const CAST = { jonas: JONAS, ob: OB, lauren: LAUREN, martha: MARTHA, lily: LILY, sam: SAM };
+// ---------------------------------------------------------------- Doctor Gorr
+
+/** Round wire spectacles over the small sprite's eyes. */
+function spectacles(m: Model, r: Rig, R: number, o: DressOpts) {
+  if (o.big) return;
+  for (const side of [-1, 1]) {
+    const x = side * 2.9, y = -0.5;
+    const z = Math.sqrt(Math.max(0, R * R - x * x - y * y)) + 0.6;
+    const p = at(r.head, x, y, z);
+    m.stamp(p, ['.mm.', 'm..m', '.mm.'], { m: '#d9cfb4' }, norm(sub(p, r.head.o)));
+  }
+}
+
+const GORR: Character = {
+  build: { hipY: 18.8, hipW: 2.8, shoulderW: 5.6, torso: 12.6, neck: 1.6, headR: 7.6, upperArm: 6.8, foreArm: 6.3, thigh: 8.0, shin: 8.0 },
+  mats: {
+    skin: M(['#eccbb0', '#d1a586', '#a87563', '#74494a'], { bias: 0.06 }),
+    hair: M(['#e4e1da', '#b9b5ad', '#8b877f', '#5c5953']),
+    coat: M(['#a89a7c', '#7f735b', '#5b5241', '#3b352b']),
+    shirt: M(['#e8e0cc', '#c7bca4', '#9a8f78', '#6a6252']),
+    pants: M(['#5d5a55', '#45433f', '#302f2c', '#201f1d']),
+    boots: M(['#6e5140', '#4c372b', '#33251e', '#211814']),
+    belt: LEATHER, metal: METAL, wood: WOOD, ore: ORE,
+  },
+  face: { lash: '#2a1e1c', iris: '#8a9aa6', irisDark: '#55636e', brow: '#cfcac0', mouth: '#7e4a44', nose: '#a87563' },
+  dress(m, r, o) {
+    legs(m, r, 'pants', 'boots');
+    m.ellipsoid({ ...r.hips, o: at(r.hips, 0, 0.5, 0) }, [4.8, 3.2, 3.6], 'pants', 'pelvis');
+    // A long work coat, open over a pale shirt, down to the knees.
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 0.6, 0) }, [6.0, 6.6, 4.1], 'coat', 'body');
+    m.cone(at(r.chest, 0, 0, 0), at(r.hips, 0, 0, 0), 5.2, 5.3, 'coat', 'body');
+    m.box({ ...r.chest, o: at(r.chest, 0, 1.2, 3.6) }, [1.6, 5.4, 0.8], 0.6, 'shirt', 'shirt');
+    skirt(m, r, 'coat', 9.5, 5.4, 6.4);
+    // Pockets full of tools.
+    m.box({ ...r.chest, o: at(r.chest, 3.4, -1.5, 3.9) }, [1.6, 1.6, 0.5], 0.4, 'coat', 'pocket');
+    m.cone(at(r.chest, 3.0, -0.4, 4.2), at(r.chest, 3.2, 1.6, 4.4), 0.35, 0.35, 'metal', 'pen');
+    arms(m, r, 'coat', 'skin');
+    m.cone(at(r.chest, 0, 5, 0), at(r.head, 0, -5, -1), 2.0, 1.9, 'skin', 'neck');
+    m.ellipsoid(r.head, [7.4, 7.7, 7.1], 'skin', 'head');
+    for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 7.1, -0.8, -0.8), 1.6, 'skin', 'head');
+    // Thin grey hair, high forehead, swept back and standing up at the sides.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.2, -2.6) }, [7.8, 6.4, 7.0], 'hair', 'hair');
+    for (const sd of [-1, 1]) {
+      m.cone(at(r.head, sd * 6.2, 2.5, -1), at(r.head, sd * 9.4, 4.5, -3.5), 2.0, 0.6, 'hair', 'tuft');
+      m.cone(at(r.head, sd * 5.6, 4.5, -3), at(r.head, sd * 7.6, 8, -6), 1.8, 0.5, 'hair', 'tuft');
+    }
+    // A short grey beard.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, -5.2, 2.8) }, [6.0, 3.6, 4.6], 'hair', 'beard');
+    face(m, r, 7.3, GORR, o, { noMouth: true });
+    spectacles(m, r, 7.3, o);
+    m.texture('hair', strands(r.head, at(r.head, 0, 4, -10), 0.22));
+    props(m, r, o);
+  },
+};
+
+// ---------------------------------------------------------------- Yara (10), Gorr's daughter
+
+const YARA: Character = {
+  build: { hipY: 12.8, hipW: 2.1, shoulderW: 4.0, torso: 8.8, neck: 1.0, headR: 7.0, upperArm: 4.5, foreArm: 4.2, thigh: 5.7, shin: 5.7 },
+  mats: {
+    skin: M(['#f0d6c2', '#d9b39c', '#b08472', '#7c5551'], { bias: 0.06 }),
+    hair: M(['#4a3a3a', '#322626', '#221a1b', '#150f11']),
+    dress: M(['#9fb8c8', '#7894a8', '#577387', '#3c5163']),
+    shawl: M(['#e6dcc6', '#c6b99c', '#9c8f74', '#6c624f']),
+    ribbon: M(['#a8c07e', '#8fae68', '#6f9150', '#4f6b3a']),
+    pants: M(['#6e675a', '#504a40', '#38342e', '#252220']),
+    boots: M(['#7a5a44', '#523b2c', '#382720', '#241815']),
+    belt: LEATHER, metal: METAL, wood: WOOD,
+  },
+  face: { lash: '#1e1416', iris: '#8a9aa6', irisDark: '#55636e', brow: '#2a1f20', mouth: '#a0605a', blush: '#d99a8c', nose: '#b08472' },
+  dress(m, r, o) {
+    legs(m, r, 'pants', 'boots', 0.68);
+    skirt(m, r, 'dress', 7.6, 3.6, 4.8);
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 0.3, 0) }, [4.2, 4.8, 3.1], 'dress', 'body');
+    m.cone(at(r.chest, 0, 0, 0), at(r.hips, 0, 1, 0), 3.6, 3.7, 'dress', 'body');
+    // A knitted shawl round her shoulders.
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 3.2, 0) }, [5.2, 2.8, 3.9], 'shawl', 'shawl');
+    m.cone(at(r.chest, 0, 2.6, 0), at(r.chest, 0, -2.6, -0.6), 4.8, 3.6, 'shawl', 'shawl');
+    arms(m, r, 'shawl', 'skin', false, 0.68);
+    m.ellipsoid(r.head, [6.9, 6.9, 6.6], 'skin', 'head');
+    for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 6.6, -0.8, -0.8), 1.3, 'skin', 'head');
+    // Long straight dark hair, parted, down her back.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.4, -1.4) }, [7.3, 6.6, 7.3], 'hair', 'hair');
+    m.cone(at(r.head, 0, -1, -4.2), at(r.head, 0, -13, -5.4), 6.2, 4.6, 'hair', 'hair');
+    for (const sd of [-1, 1]) m.cone(at(r.head, sd * 6.0, 2, 2.6), at(r.head, sd * 6.6, -8, 1.6), 1.6, 1.0, 'hair', 'lock');
+    face(m, r, 6.7, YARA, o);
+    m.texture('hair', strands(r.head, at(r.head, 0, 9, 3), 0.2));
+    props(m, r, o);
+  },
+};
+
+// ---------------------------------------------------------------- Edwin Hale
+
+const EDWIN: Character = {
+  build: { hipY: 17.8, hipW: 3.2, shoulderW: 6.6, torso: 12.4, neck: 1.3, headR: 7.8, upperArm: 6.5, foreArm: 6.1, thigh: 7.8, shin: 7.8 },
+  mats: {
+    skin: M(['#ecc4a2', '#d09d7a', '#a86e58', '#76463e'], { bias: 0.06 }),
+    hair: M(['#5a4d48', '#3c322f', '#292221', '#1a1515']),
+    coat: M(['#5d5f72', '#414356', '#2e2f3f', '#1e1f2b']),
+    vest: M(['#a4544e', '#7d3a38', '#5a2829', '#3a1a1c']),
+    shirt: M(['#f0ebe0', '#d2cabb', '#a69e90', '#736c62']),
+    pants: M(['#4a4a52', '#36363d', '#26262b', '#18181c']),
+    boots: M(['#4a3a32', '#332822', '#231b18', '#151010'], { bias: 0.1 }),
+    belt: LEATHER, metal: M(['#f1dc9a', '#c9a75a', '#8e7038', '#5a4422'], { bias: 0.12 }), wood: WOOD,
+  },
+  face: { lash: '#231a19', iris: '#6a5a44', irisDark: '#43382b', brow: '#2f2624', mouth: '#86493f', nose: '#a86e58' },
+  dress(m, r, o) {
+    legs(m, r, 'pants', 'boots');
+    m.ellipsoid({ ...r.hips, o: at(r.hips, 0, 0.5, 0) }, [5.4, 3.4, 3.9], 'pants', 'pelvis');
+    // A good dark coat over a red waistcoat and a white shirt, a gold watch chain.
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 0.6, 0) }, [6.9, 6.8, 4.6], 'coat', 'body');
+    m.cone(at(r.chest, 0, 0, 0), at(r.hips, 0, -0.5, 0), 5.9, 6.0, 'coat', 'body');
+    m.box({ ...r.chest, o: at(r.chest, 0, 0, 4.0) }, [2.4, 6.4, 0.8], 0.6, 'vest', 'vest');
+    m.box({ ...r.chest, o: at(r.chest, 0, 4.6, 4.2) }, [1.2, 1.6, 0.6], 0.4, 'shirt', 'collar');
+    m.cone(at(r.chest, -1.6, -2.4, 4.9), at(r.chest, 1.8, -3.6, 4.9), 0.3, 0.3, 'metal', 'chain');
+    skirt(m, r, 'coat', 7.5, 6.2, 6.8);
+    arms(m, r, 'coat', 'skin');
+    m.cone(at(r.chest, 0, 5, 0), at(r.head, 0, -5, -1), 2.4, 2.3, 'skin', 'neck');
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 6.2, 0) }, [4.4, 1.8, 3.8], 'coat', 'collar');
+    m.ellipsoid(r.head, [7.6, 7.7, 7.3], 'skin', 'head');
+    for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 7.3, -0.8, -0.8), 1.6, 'skin', 'head');
+    // Neat hair combed back flat, with a part.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.8, -1.6) }, [8.0, 6.6, 7.7], 'hair', 'hair');
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, -1.0, -3.4) }, [7.7, 5.6, 5.0], 'hair', 'hair');
+    // A trimmed moustache.
+    m.cone(at(r.head, -2.8, -3.4, 7.0), at(r.head, 2.8, -3.4, 7.0), 0.9, 0.9, 'hair', 'stache');
+    face(m, r, 7.5, EDWIN, o, { noMouth: true });
+    m.texture('hair', strands(r.head, at(r.head, -3, 8, 6), 0.4));
+    props(m, r, o);
+  },
+};
+
+export const CAST = { jonas: JONAS, ob: OB, lauren: LAUREN, martha: MARTHA, lily: LILY, sam: SAM, gorr: GORR, yara: YARA, edwin: EDWIN };
 
 export interface Shot { pose: Pose; yaw: number; dress?: DressOpts }
 
@@ -484,6 +620,10 @@ const STIR_A: Pose = {
   armR: { pitch: 0.9, spread: 0.05, bend: 0.7 }, armL: { pitch: 0.3, spread: 0.15, bend: 0.8 },
 };
 const STIR_B: Pose = { ...STIR_A, armR: { pitch: 1.05, spread: 0.25, bend: 0.55 } };
+const COUGH: Pose = {
+  lean: 0.28, head: { pitch: 0.35 },
+  armR: { pitch: 1.5, spread: -0.1, bend: 2.0 }, armL: { pitch: 0.5, spread: 0.0, bend: 1.2 },
+};
 const SHOW: Pose = {
   head: { pitch: -0.2 },
   armR: { pitch: 2.4, spread: 0.25, bend: 0.3 }, armL: { pitch: 0.1, spread: 0.2, bend: 0.3 },
@@ -525,6 +665,27 @@ export const SHEETS: Record<keyof typeof CAST, Shot[]> = {
     { pose: { ...SHOW, bob: -0.6 }, yaw: 0.2, dress: { hold: 'horse' } },
     { pose: SHOW, yaw: 0.2, dress: { hold: 'horse', blink: true } },
     { pose: STAND, yaw: 0.2, dress: { hold: 'horse' } },
+  ],
+  // Doctor Gorr bent over his bench, then standing.
+  gorr: [
+    { pose: STIR_A, yaw: BACK + 0.4 },
+    { pose: STIR_B, yaw: BACK + 0.4 },
+    { pose: { ...STAND, head: { pitch: 0.1 } }, yaw: 0.25 },
+    { pose: { ...STAND, head: { pitch: 0.1 } }, yaw: 0.25, dress: { blink: true } },
+  ],
+  // Yara drawing at her table, then coughing into her hand.
+  yara: [
+    { pose: { ...STIR_A, armR: { pitch: 0.8, spread: 0.05, bend: 0.6 } }, yaw: BACK - 0.6, dress: { hold: 'crayon' } },
+    { pose: { ...STIR_A, armR: { pitch: 0.95, spread: 0.2, bend: 0.5 } }, yaw: BACK - 0.6, dress: { hold: 'crayon' } },
+    { pose: COUGH, yaw: 0.3 },
+    { pose: { ...COUGH, bob: -0.8, lean: 0.38 }, yaw: 0.3 },
+    { pose: STAND, yaw: 0.3 },
+    { pose: STAND, yaw: 0.3, dress: { blink: true } },
+  ],
+  edwin: [
+    { pose: STAND, yaw: 0.2 },
+    { pose: STAND, yaw: 0.2, dress: { blink: true } },
+    { pose: SHOW, yaw: 0.2 },
   ],
 };
 

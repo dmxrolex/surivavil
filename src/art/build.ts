@@ -14,6 +14,7 @@ import { bakeMap } from './tiles';
 import { HOLLOW, MAPS } from '../story/maps';
 import { bakeHollow } from './hollowmap';
 import * as hp from './hollowpaint';
+import * as gp from './gorrpaint';
 import { groundShadow, registerPainted } from './paint';
 
 /** Assets the loading screen itself needs. */
@@ -72,6 +73,12 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     anim('lily-idle', [['lily', '0', 2200], ['lily', '1', 140], ['lily', '0', 1400], ['lily', '2', 900]]);
     anim('sam-show', [['sam', '0', 380], ['sam', '1', 380], ['sam', '0', 380], ['sam', '1', 380], ['sam', '2', 140]]);
     anim('sam-idle', [['sam', '3', 3000]]);
+    anim('gorr-work', [['gorr', '0', 700], ['gorr', '1', 500], ['gorr', '0', 900], ['gorr', '1', 400]]);
+    anim('gorr-idle', [['gorr', '2', 2600], ['gorr', '3', 140]]);
+    anim('yara-draw', [['yara', '0', 600], ['yara', '1', 420], ['yara', '0', 1300], ['yara', '1', 380]]);
+    anim('yara-cough', [['yara', '2', 260], ['yara', '3', 200], ['yara', '2', 220], ['yara', '3', 260], ['yara', '2', 600]]);
+    anim('yara-idle', [['yara', '4', 2400], ['yara', '5', 140]]);
+    anim('edwin-idle', [['edwin', '0', 2800], ['edwin', '1', 140]]);
     if (scene.anims.exists('lauren-work')) scene.anims.remove('lauren-work');
     scene.anims.create({
       key: 'lauren-work', repeat: -1,
@@ -81,6 +88,23 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
         { key: 'lauren', frame: '2', duration: 140 }, { key: 'lauren', frame: '1', duration: 400 },
       ],
     });
+  }],
+  ['Lighting the doctor’s lamp', (scene) => {
+    registerPainted(scene, 'vista', [gp.vista(0), gp.vista(1), gp.vista(2)]);
+    registerPainted(scene, 'lab', [gp.labRoom()]);
+    registerPainted(scene, 'g-bench', [gp.bench(0), gp.bench(1)]);
+    registerPainted(scene, 'g-engine', [gp.engineModel(0), gp.engineModel(1)]);
+    registerPainted(scene, 'g-tray', [gp.stoneTray(0), gp.stoneTray(1)]);
+    registerPainted(scene, 'g-stove', [gp.stove(0), gp.stove(1)]);
+    registerPainted(scene, 'g-cot', [gp.cot()]);
+    registerPainted(scene, 'g-desk', [gp.drawTable()]);
+    registerPainted(scene, 'g-cabinet', [gp.cabinet()]);
+    registerPainted(scene, 'g-box', [gp.haleBox(0), gp.haleBox(1)]);
+    const loop = (key: string, ms: number) => {
+      if (scene.anims.exists(key)) scene.anims.remove(key);
+      scene.anims.create({ key, repeat: -1, frames: [{ key, frame: '0', duration: ms }, { key, frame: '1', duration: ms * 0.7 }] });
+    };
+    loop('g-bench', 260); loop('g-engine', 900); loop('g-tray', 1100); loop('g-stove', 340);
   }],
   ['Painting the portraits', (scene) => {
     for (const [name, spec] of Object.entries(PORTRAITS)) {

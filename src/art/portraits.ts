@@ -43,9 +43,11 @@ interface Spec {
   vest?: Ramp;
   cloth: Ramp;
   goggles?: boolean;
+  /** Round wire spectacles. */
+  spectacles?: boolean;
 }
 
-export const PORTRAITS: Record<'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | 'sam', Spec> = {
+export const PORTRAITS: Record<'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | 'sam' | 'gorr' | 'yara' | 'edwin', Spec> = {
   jonas: {
     W: 20, chinW: 9, eyes: '#6f9bb5', hairStyle: 'short', beard: 'none', browRows: 2, clothes: 'tunic',
     skin: ['#f3cda6', '#dca47c', '#b5715a', '#7f4841'],
@@ -87,6 +89,25 @@ export const PORTRAITS: Record<'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | '
     skin: ['#f3cda6', '#dca47c', '#b5715a', '#7f4841'],
     hair: ['#93623f', '#62402b', '#422821', '#2a181a'],
     cloth: ['#b9806a', '#955b49', '#6c3f35', '#472824'],
+  },
+  gorr: {
+    W: 18, chinW: 7, eyes: '#8a9aa6', hairStyle: 'slick', beard: 'short', browRows: 2, clothes: 'tunic', spectacles: true,
+    skin: ['#eccbb0', '#d1a586', '#a87563', '#74494a'],
+    hair: ['#e4e1da', '#b9b5ad', '#8b877f', '#5c5953'],
+    cloth: ['#a89a7c', '#7f735b', '#5b5241', '#3b352b'],
+  },
+  yara: {
+    child: true, W: 17, chinW: 7, eyes: '#8a9aa6', hairStyle: 'part', long: true, beard: 'none', browRows: 1, clothes: 'dress',
+    skin: ['#f0d6c2', '#d9b39c', '#b08472', '#7c5551'],
+    hair: ['#4a3a3a', '#322626', '#221a1b', '#150f11'],
+    cloth: ['#e6dcc6', '#c6b99c', '#9c8f74', '#6c624f'],
+  },
+  edwin: {
+    W: 20, chinW: 9, eyes: '#6a5a44', hairStyle: 'slick', beard: 'none', browRows: 2, clothes: 'vest',
+    skin: ['#ecc4a2', '#d09d7a', '#a86e58', '#76463e'],
+    hair: ['#5a4d48', '#3c322f', '#292221', '#1a1515'],
+    cloth: ['#f0ebe0', '#d2cabb', '#a69e90', '#736c62'],
+    vest: ['#5d5f72', '#414356', '#2e2f3f', '#1e1f2b'],
   },
 };
 
@@ -457,6 +478,21 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     const ex = CX + side * 9;
     const rows = frame === 2 ? (side < 0 ? EYE_SHUT : mirror(EYE_SHUT)) : side < 0 ? EYE : EYE_R;
     stamp(p, ex - 5, EYE_Y - 4, rows, eyeKey);
+  }
+
+  if (spec.spectacles) {
+    // Thin round rims with a bridge, and a glint on each lens.
+    for (const side of [-1, 1]) {
+      const ex = CX + side * 9, ey = EYE_Y - 1;
+      for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
+        const d = x * x + y * y;
+        if (d < 42 || d > 56) continue;
+        p.set(ex + x, ey + y, y < 0 && x < 0 ? '#e6dcc0' : y > 2 ? '#7d7464' : '#b5a98e');
+      }
+      p.set(ex - 3, ey - 4, CREAM); p.set(ex - 4, ey - 3, CREAM);
+    }
+    for (let x = CX - 2; x <= CX + 2; x++) p.set(x, EYE_Y - 3, '#b5a98e');
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) p.set(CX + side * (17 + i), EYE_Y - 2, '#8f8572');
   }
 
   // ---- Nose.

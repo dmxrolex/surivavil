@@ -13,12 +13,13 @@ const S = PAINT_SCALE;
 
 export interface Paint { c: HTMLCanvasElement; g: CanvasRenderingContext2D; w: number; h: number }
 
-export function paint(w: number, h: number): Paint {
+/** A canvas for `w` x `h` world units. Wide backdrops seen from further away can use a lower `scale`. */
+export function paint(w: number, h: number, scale = S): Paint {
   const c = document.createElement('canvas');
-  c.width = Math.ceil(w * S);
-  c.height = Math.ceil(h * S);
+  c.width = Math.ceil(w * scale);
+  c.height = Math.ceil(h * scale);
   const g = c.getContext('2d')!;
-  g.scale(S, S);
+  g.scale(scale, scale);
   g.lineCap = 'round';
   g.lineJoin = 'round';
   return { c, g, w, h };
