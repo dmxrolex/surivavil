@@ -29,7 +29,7 @@ export interface Character {
 export interface DressOpts {
   blink?: boolean;
   /** Tool or prop in the hands. */
-  hold?: 'pick' | 'hammer' | 'ore';
+  hold?: 'pick' | 'hammer' | 'ore' | 'horse' | 'spoon';
   glint?: boolean;
   /** Drawn large (portrait): big face parts and close-up textures. */
   big?: boolean;
@@ -41,29 +41,34 @@ interface FaceKey { lash: string; iris: string; irisDark: string; brow: string; 
 
 // ---------------------------------------------------------------- shared parts
 
-function legs(m: Model, r: Rig, cloth: string, boot: string) {
+function legs(m: Model, r: Rig, cloth: string, boot: string, k = 1) {
   for (const s of [0, 1]) {
     const g = s ? 'legL' : 'legR';
-    m.cone(r.hip[s], r.knee[s], 3.1, 2.7, cloth, g);
-    m.cone(r.knee[s], add(r.ankle[s], [0, 1.5, 0]), 2.7, 2.4, cloth, g);
+    m.cone(r.hip[s], r.knee[s], 3.1 * k, 2.7 * k, cloth, g);
+    m.cone(r.knee[s], add(r.ankle[s], [0, 1.5 * k, 0]), 2.7 * k, 2.4 * k, cloth, g);
     // Boot: a shaft and a foot pointing forward.
     const a = r.ankle[s];
-    m.cone(add(a, [0, 3, 0]), a, 2.7, 2.6, boot, g + 'b');
-    m.cone(add(a, [0, -0.2, -0.6]), add(a, [s ? 0.4 : -0.4, -0.4, 3.4]), 2.3, 2.0, boot, g + 'b');
+    m.cone(add(a, [0, 3 * k, 0]), a, 2.7 * k, 2.6 * k, boot, g + 'b');
+    m.cone(add(a, [0, -0.2, -0.6 * k]), add(a, [s ? 0.4 : -0.4, -0.4, 3.4 * k]), 2.3 * k, 2.0 * k, boot, g + 'b');
   }
 }
 
-function arms(m: Model, r: Rig, sleeve: string, skin: string, rolled = false) {
+function arms(m: Model, r: Rig, sleeve: string, skin: string, rolled = false, k = 1) {
   for (const s of [0, 1]) {
     const g = s ? 'armL' : 'armR';
-    m.sphere(r.shoulder[s], 2.9, sleeve, g);
-    m.cone(r.shoulder[s], r.elbow[s], 2.7, 2.4, sleeve, g);
+    m.sphere(r.shoulder[s], 2.9 * k, sleeve, g);
+    m.cone(r.shoulder[s], r.elbow[s], 2.7 * k, 2.4 * k, sleeve, g);
     if (rolled) {
-      m.cone(r.elbow[s], r.hand[s], 2.4, 2.0, skin, g + 'f');
-      m.sphere(r.elbow[s], 2.6, sleeve, g);
-    } else m.cone(r.elbow[s], sub(r.hand[s], mul(r.foreDir[s], 1.2)), 2.4, 2.2, sleeve, g);
-    m.sphere(r.hand[s], 1.9, skin, g + 'h');
+      m.cone(r.elbow[s], r.hand[s], 2.4 * k, 2.0 * k, skin, g + 'f');
+      m.sphere(r.elbow[s], 2.6 * k, sleeve, g);
+    } else m.cone(r.elbow[s], sub(r.hand[s], mul(r.foreDir[s], 1.2 * k)), 2.4 * k, 2.2 * k, sleeve, g);
+    m.sphere(r.hand[s], 1.9 * k, skin, g + 'h');
   }
+}
+
+/** A long skirt hanging from the hips, flaring a little toward the hem. */
+function skirt(m: Model, r: Rig, mat: string, len: number, top: number, hem: number) {
+  m.cone(at(r.hips, 0, 1.5, 0), at(r.hips, 0, 1.5 - len, 0.4), top, hem, mat, 'skirt');
 }
 
 // Close-up face parts for portraits (light from the upper left).
@@ -116,9 +121,9 @@ function face(m: Model, r: Rig, R: number, ch: Character, o: DressOpts, opts: { 
   if (!opts.noMouth) { const mo = surf(0, -4.8); m.stamp(mo.p, ['mm'], key, mo.n); }
 }
 
-// ---------------------------------------------------------------- Torin
+// ---------------------------------------------------------------- Jonas
 
-const TORIN: Character = {
+const JONAS: Character = {
   build: { hipY: 17.5, hipW: 3.0, shoulderW: 6.2, torso: 12, neck: 1.4, headR: 8, upperArm: 6.4, foreArm: 6, thigh: 7.6, shin: 7.6 },
   mats: {
     skin: M(['#f3cda6', '#dca47c', '#b5715a', '#7f4841'], { bias: 0.06 }),
@@ -166,7 +171,7 @@ const TORIN: Character = {
       const x = -5 + i * 3;
       m.cone(at(r.head, x - 0.6, 6.2, 4.2), at(r.head, x + 1.8, 3.6 - (i % 2) * 0.9, 7.2), 1.9, 0.5, 'hair', 'fringe');
     }
-    face(m, r, 7.6, TORIN, o);
+    face(m, r, 7.6, JONAS, o);
     m.texture('hair', strands(r.head, at(r.head, 2, 9, -2), 0.32));
     props(m, r, o);
   },
@@ -200,13 +205,24 @@ function props(m: Model, r: Rig, o: DressOpts) {
     m.sphere(add(c, [2.0, 1.2, 0.8]), 1.6, 'ore', 'ore');
     if (o.glint) m.stamp(add(c, [-1, 2, 3]), ['.w.', 'www', '.w.'], { w: '#f6efe0' });
   }
+  if (o.hold === 'horse') {
+    // Sam's wooden horse, held up in his right hand.
+    const h = r.hand[0];
+    m.ellipsoid({ ...r.hips, o: add(h, [0, 2.2, 0.8]) }, [2.8, 1.3, 1.2], 'wood', 'toy');
+    m.sphere(add(h, [2.4, 3.6, 0.8]), 1.1, 'wood', 'toy');
+    for (const dx of [-1.8, 1.6]) m.cone(add(h, [dx, 1.4, 0.8]), add(h, [dx + (dx > 0 ? 0.7 : 0), -0.4, 0.8]), 0.5, 0.45, 'wood', 'toy');
+  }
+  if (o.hold === 'spoon') {
+    const h = r.hand[0];
+    m.cone(add(h, [0, 1, 0]), add(h, [0.6, -6, 1.2]), 0.5, 0.5, 'wood', 'spoon');
+  }
 }
 
 const cross3 = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-// ---------------------------------------------------------------- Obren
+// ---------------------------------------------------------------- Ob
 
-const OBREN: Character = {
+const OB: Character = {
   build: { hipY: 17, hipW: 3.8, shoulderW: 7.6, torso: 12.4, neck: 1.0, headR: 8.2, upperArm: 6.6, foreArm: 6.2, thigh: 7.4, shin: 7.4 },
   mats: {
     skin: M(['#e6b08a', '#c88c69', '#9e6650', '#6e4139'], { bias: 0.06 }),
@@ -248,17 +264,17 @@ const OBREN: Character = {
     m.cone(at(r.head, 0, -6, 3.6), at(r.chest, 0, 2.6, 5.4), 5.2, 3.4, 'beard', 'beard');
     for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 6.4, -2.6, 2.4), 2.6, 'beard', 'beard');
     m.cone(at(r.head, -3.6, -2.4, 6.6), at(r.head, 3.6, -2.4, 6.6), 1.5, 1.5, 'beard', 'stache');
-    face(m, r, 7.8, OBREN, o, { noMouth: true });
+    face(m, r, 7.8, OB, o, { noMouth: true });
     m.texture('hair', curls(2.4));
     m.texture('beard', curls(2.0));
     props(m, r, o);
   },
 };
 
-// ---------------------------------------------------------------- Leoric
+// ---------------------------------------------------------------- Lauren
 
-const LEORIC: Character = {
-  build: { hipY: 19, hipW: 2.9, shoulderW: 5.7, torso: 12.6, neck: 1.6, headR: 7.6, upperArm: 6.8, foreArm: 6.4, thigh: 8.3, shin: 8.3 },
+const LAUREN: Character = {
+  build: { hipY: 18.6, hipW: 2.9, shoulderW: 5.2, torso: 12.2, neck: 1.6, headR: 7.4, upperArm: 6.5, foreArm: 6.1, thigh: 8.1, shin: 8.1 },
   mats: {
     skin: M(['#f6dcbf', '#e2b896', '#bb8b6e', '#8a5c4e'], { bias: 0.06 }),
     hair: M(['#5e5b6a', '#3d3b47', '#292833', '#1a1921']),
@@ -286,22 +302,130 @@ const LEORIC: Character = {
     m.cone(at(r.chest, 0, 5, 0), at(r.head, 0, -5, -1), 2.1, 2.0, 'skin', 'neck');
     m.ellipsoid(r.head, [7.3, 7.5, 7.0], 'skin', 'head');
     for (const s of [-1, 1]) m.sphere(at(r.head, s * 7.0, -0.8, -0.8), 1.5, 'skin', 'head');
-    // Slicked-back hair tied in a tail.
+    // Hair pulled back into one long braid down her back.
     m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.4, -1.4) }, [7.7, 6.9, 7.6], 'hair', 'hair');
-    m.cone(at(r.head, 0, 1, -7), at(r.head, 0.6, -7, -9.4), 2.2, 1.2, 'hair', 'tail');
+    for (let i = 0; i < 5; i++) {
+      const y = 1 - i * 3.4, z = -7.2 - i * 0.7;
+      m.sphere(at(r.head, (i % 2 ? 0.6 : -0.6), y, z), 2.3 - i * 0.2, 'hair', 'tail');
+    }
+    m.sphere(at(r.head, 0, -15.5, -10.2), 1.1, 'belt', 'tail');
     // Goggles pushed up on the forehead.
     m.ellipsoid({ ...r.head, o: at(r.head, 0, 5.6, -1.2) }, [8.0, 1.3, 7.7], 'belt', 'band');
     for (const sd of [-1, 1]) {
       m.sphere(at(r.head, sd * 3.0, 6.6, 4.6), 2.2, 'metal', 'gog' + sd);
       m.sphere(at(r.head, sd * 3.0, 7.2, 5.4), 1.5, 'glass', 'lens' + sd);
     }
-    face(m, r, 7.3, LEORIC, o, { browRaise: -0.3 });
+    face(m, r, 7.3, LAUREN, o, { browRaise: -0.3 });
     m.texture('hair', strands(r.head, at(r.head, 0, 4, 12), 0.18));
     props(m, r, o);
   },
 };
 
-export const CAST = { torin: TORIN, obren: OBREN, leoric: LEORIC };
+// ---------------------------------------------------------------- Martha
+
+const MARTHA: Character = {
+  build: { hipY: 18, hipW: 2.8, shoulderW: 5.2, torso: 12, neck: 1.5, headR: 7.4, upperArm: 6.3, foreArm: 5.9, thigh: 8, shin: 8 },
+  mats: {
+    skin: M(['#f4d2b0', '#deac86', '#b87b62', '#83514a'], { bias: 0.06 }),
+    hair: M(['#9a5537', '#743b27', '#52281e', '#341917']),
+    dress: M(['#a7757a', '#83545c', '#613c45', '#422831']),
+    apron: M(['#ece2cc', '#cfc2a4', '#a4977c', '#736a57']),
+    pants: M(['#83545c', '#613c45', '#422831', '#2c1b22']),
+    boots: M(['#7a5a44', '#523b2c', '#382720', '#241815']),
+    belt: LEATHER, metal: METAL, wood: WOOD,
+  },
+  face: { lash: '#241819', iris: '#7d8f5e', irisDark: '#4f5e3a', brow: '#5a2e22', mouth: '#a0554c', blush: '#e2957f', nose: '#b87b62' },
+  dress(m, r, o) {
+    legs(m, r, 'pants', 'boots', 0.9);
+    skirt(m, r, 'dress', 12.5, 4.8, 6.3);
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 0.6, 0) }, [5.6, 6.4, 4.0], 'dress', 'body');
+    m.cone(at(r.chest, 0, 0, 0), at(r.hips, 0, 1, 0), 4.8, 4.9, 'dress', 'body');
+    // A work apron tied at the waist.
+    m.box({ ...r.hips, o: at(r.hips, 0, -3.6, 5.0) }, [3.4, 7.2, 0.7], 0.6, 'apron', 'apron');
+    m.ellipsoid({ ...r.hips, o: at(r.hips, 0, 2, 0) }, [5.4, 1.0, 4.4], 'apron', 'apronTie');
+    arms(m, r, 'dress', 'skin', true, 0.92);
+    m.cone(at(r.chest, 0, 5, 0), at(r.head, 0, -5, -1), 2.1, 2.0, 'skin', 'neck');
+    m.ellipsoid(r.head, [7.2, 7.4, 6.9], 'skin', 'head');
+    for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 6.9, -0.8, -0.8), 1.4, 'skin', 'head');
+    // Hair parted in the middle, pinned up in a bun, two loose locks by the face.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.6, -1.6) }, [7.7, 6.8, 7.5], 'hair', 'hair');
+    m.sphere(at(r.head, 0, 4.4, -7.2), 3.7, 'hair', 'bun');
+    for (const sd of [-1, 1]) m.cone(at(r.head, sd * 6.2, 3, 3.2), at(r.head, sd * 7.0, -4.5, 3.4), 1.4, 0.7, 'hair', 'lock');
+    face(m, r, 7.1, MARTHA, o);
+    m.texture('hair', strands(r.head, at(r.head, 0, 9, 4), 0.2));
+    props(m, r, o);
+  },
+};
+
+// ---------------------------------------------------------------- Lily (9)
+
+const LILY: Character = {
+  build: { hipY: 12.4, hipW: 2.1, shoulderW: 4.0, torso: 8.6, neck: 0.9, headR: 7.0, upperArm: 4.4, foreArm: 4.1, thigh: 5.5, shin: 5.5 },
+  mats: {
+    skin: M(['#f6d8b8', '#e2b08c', '#bd8266', '#87554b'], { bias: 0.06 }),
+    hair: M(['#c08a52', '#966339', '#6c4429', '#452a1c']),
+    dress: M(['#cdb173', '#a88c50', '#7f6639', '#564427']),
+    ribbon: M(['#a8c07e', '#8fae68', '#6f9150', '#4f6b3a']),
+    pants: M(['#6e675a', '#504a40', '#38342e', '#252220']),
+    boots: M(['#7a5a44', '#523b2c', '#382720', '#241815']),
+    belt: LEATHER, metal: METAL, wood: WOOD,
+  },
+  face: { lash: '#2a1c18', iris: '#6f9bb5', irisDark: '#3e5f78', brow: '#7a4f2e', mouth: '#a8604f', blush: '#eaa08a', nose: '#bd8266' },
+  dress(m, r, o) {
+    legs(m, r, 'pants', 'boots', 0.68);
+    skirt(m, r, 'dress', 7.2, 3.6, 4.6);
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 0.3, 0) }, [4.2, 4.8, 3.1], 'dress', 'body');
+    m.cone(at(r.chest, 0, 0, 0), at(r.hips, 0, 1, 0), 3.6, 3.7, 'dress', 'body');
+    arms(m, r, 'dress', 'skin', true, 0.68);
+    m.ellipsoid(r.head, [6.9, 6.9, 6.6], 'skin', 'head');
+    for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 6.6, -0.8, -0.8), 1.3, 'skin', 'head');
+    // A fringe and one long braid over her shoulder, tied with the green ribbon.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.4, -1.3) }, [7.3, 6.5, 7.2], 'hair', 'hair');
+    for (let i = 0; i < 4; i++) m.cone(at(r.head, -4.5 + i * 3, 6, 3.8), at(r.head, -3.6 + i * 3, 3.4, 6.4), 1.6, 0.5, 'hair', 'fringe');
+    for (let i = 0; i < 5; i++) m.sphere(at(r.head, 5.4 + i * 0.3, -3 - i * 2.6, -0.5 + i * 0.6), 1.9 - i * 0.18, 'hair', 'braid');
+    m.ellipsoid({ ...r.head, o: at(r.head, 6.6, -16, 2.6) }, [2.2, 1.0, 1.4], 'ribbon', 'ribbon');
+    m.cone(at(r.head, 6.6, -16.4, 2.6), at(r.head, 6.0, -19.5, 3.2), 0.7, 0.4, 'ribbon', 'ribbon');
+    face(m, r, 6.7, LILY, o);
+    m.texture('hair', strands(r.head, at(r.head, 0, 8, 4), 0.2));
+    props(m, r, o);
+  },
+};
+
+// ---------------------------------------------------------------- Sam (6)
+
+const SAM: Character = {
+  build: { hipY: 10.8, hipW: 2.0, shoulderW: 3.7, torso: 7.6, neck: 0.7, headR: 6.8, upperArm: 3.9, foreArm: 3.6, thigh: 4.7, shin: 4.7 },
+  mats: {
+    skin: M(['#f3cda6', '#dca47c', '#b5715a', '#7f4841'], { bias: 0.06 }),
+    hair: M(['#93623f', '#62402b', '#422821', '#2a181a']),
+    shirt: M(['#b9806a', '#955b49', '#6c3f35', '#472824']),
+    pants: M(['#7e6d5b', '#5b4c41', '#3f342f', '#2a2220']),
+    boots: M(['#946a4b', '#664431', '#452c22', '#2c1b17']),
+    belt: LEATHER, metal: METAL, wood: WOOD,
+  },
+  face: { lash: '#2a1a18', iris: '#6f9bb5', irisDark: '#3e5f78', brow: '#3a221d', mouth: '#a0554c', blush: '#e0957c', nose: '#b5715a' },
+  dress(m, r, o) {
+    legs(m, r, 'pants', 'boots', 0.64);
+    m.ellipsoid({ ...r.hips, o: at(r.hips, 0, 0.5, 0) }, [3.6, 2.4, 2.8], 'pants', 'pelvis');
+    m.ellipsoid({ ...r.chest, o: at(r.chest, 0, 0.3, 0) }, [4.2, 4.6, 3.2], 'shirt', 'body');
+    m.cone(at(r.chest, 0, 0, 0), at(r.hips, 0, 0, 0), 3.7, 3.8, 'shirt', 'body');
+    arms(m, r, 'shirt', 'skin', false, 0.64);
+    m.ellipsoid(r.head, [6.8, 6.7, 6.5], 'skin', 'head');
+    for (const sd of [-1, 1]) m.sphere(at(r.head, sd * 6.5, -0.8, -0.8), 1.3, 'skin', 'head');
+    // His father's messy hair, in small.
+    m.ellipsoid({ ...r.head, o: at(r.head, 0, 2.6, -1.6) }, [7.1, 6.2, 7.0], 'hair', 'hair');
+    const tufts: [number, number, number, number, number, number, number][] = [
+      [-3, 5, 0, -6, 9, -1, 2.2], [1, 6, -1, 0.5, 10, -3, 2.2], [4, 5, -2, 6.5, 8.5, -3.5, 2.0], [0, 3, -4, 1, 4, -9, 2.0],
+    ];
+    for (const [x, y, z, x2, y2, z2, rr] of tufts) m.cone(at(r.head, x, y, z), at(r.head, x2, y2, z2), rr, 0.5, 'hair', 'hair');
+    for (let i = 0; i < 4; i++) m.cone(at(r.head, -4.5 + i * 3, 5.6, 3.6), at(r.head, -2.6 + i * 3, 3.2, 6.3), 1.6, 0.4, 'hair', 'fringe');
+    face(m, r, 6.5, SAM, o);
+    m.texture('hair', strands(r.head, at(r.head, 2, 8, -2), 0.3));
+    props(m, r, o);
+  },
+};
+
+export const CAST = { jonas: JONAS, ob: OB, lauren: LAUREN, martha: MARTHA, lily: LILY, sam: SAM };
 
 export interface Shot { pose: Pose; yaw: number; dress?: DressOpts }
 
@@ -355,28 +479,56 @@ const HAMMER_DOWN: Pose = {
   legR: { spread: 0.1 }, legL: { spread: 0.1 },
 };
 const BACK = Math.PI;
+const STIR_A: Pose = {
+  lean: 0.12, head: { pitch: 0.25 },
+  armR: { pitch: 0.9, spread: 0.05, bend: 0.7 }, armL: { pitch: 0.3, spread: 0.15, bend: 0.8 },
+};
+const STIR_B: Pose = { ...STIR_A, armR: { pitch: 1.05, spread: 0.25, bend: 0.55 } };
+const SHOW: Pose = {
+  head: { pitch: -0.2 },
+  armR: { pitch: 2.4, spread: 0.25, bend: 0.3 }, armL: { pitch: 0.1, spread: 0.2, bend: 0.3 },
+};
 
 export const SHEETS: Record<keyof typeof CAST, Shot[]> = {
-  torin: [
+  jonas: [
     { pose: PICK_UP, yaw: BACK, dress: { hold: 'pick' } },
     { pose: PICK_DOWN, yaw: BACK, dress: { hold: 'pick' } },
     { pose: STAND, yaw: BACK },
     { pose: STAND, yaw: 0.3 },
   ],
-  obren: [
+  ob: [
     { pose: CARRY, yaw: 0.4, dress: { hold: 'ore' } },
     { pose: { ...CARRY, breath: 1 }, yaw: 0.4, dress: { hold: 'ore', glint: true } },
     { pose: CARRY, yaw: 0.4, dress: { hold: 'ore', blink: true } },
     { pose: STAND, yaw: 0.4 },
   ],
-  leoric: [
+  lauren: [
     { pose: HAMMER_UP, yaw: 0.15, dress: { hold: 'hammer' } },
     { pose: HAMMER_DOWN, yaw: 0.15, dress: { hold: 'hammer' } },
     { pose: HAMMER_DOWN, yaw: 0.15, dress: { hold: 'hammer', blink: true } },
   ],
+  // At the hearth, stirring the pot (seen from behind and to the side), then looking round.
+  martha: [
+    { pose: STIR_A, yaw: BACK - 0.5, dress: { hold: 'spoon' } },
+    { pose: STIR_B, yaw: BACK - 0.5, dress: { hold: 'spoon' } },
+    { pose: STAND, yaw: 0.2 },
+    { pose: STAND, yaw: 0.2, dress: { blink: true } },
+  ],
+  lily: [
+    { pose: STAND, yaw: 0.3 },
+    { pose: STAND, yaw: 0.3, dress: { blink: true } },
+    { pose: { ...STAND, armR: { pitch: 1.2, spread: 0.2, bend: 1.9 } }, yaw: 0.3 },
+  ],
+  // Holding the horse up to show it off.
+  sam: [
+    { pose: SHOW, yaw: 0.2, dress: { hold: 'horse' } },
+    { pose: { ...SHOW, bob: -0.6 }, yaw: 0.2, dress: { hold: 'horse' } },
+    { pose: SHOW, yaw: 0.2, dress: { hold: 'horse', blink: true } },
+    { pose: STAND, yaw: 0.2, dress: { hold: 'horse' } },
+  ],
 };
 
-/** Torin on one knee, head bowed, both hands holding the ribbon to his chest. Seen from behind, a little to his left. */
+/** Jonas on one knee, head bowed, both hands holding the ribbon to his chest. Seen from behind, a little to his left. */
 const KNEEL: Pose = {
   bob: -8, lean: 0.28, head: { pitch: 0.42, tilt: 0.05 },
   armR: { pitch: 0.55, spread: -0.28, bend: 1.35 }, armL: { pitch: 0.5, spread: -0.24, bend: 1.4 },

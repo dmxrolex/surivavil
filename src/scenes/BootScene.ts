@@ -4,7 +4,7 @@ import { clearUI, el, mount, unmount } from '../ui/ui';
 
 const LORE = [
   'Titan once held eleven billion people. In the end, the air could not hold them.',
-  'Gorrath Vey spent thirty years making seven stones that could heal a planet.',
+  'Doctor Gorr spent thirty years making seven stones that could heal a planet.',
   'Seven lands were born in a single breath. Only one stayed green.',
   'The borders move a little every night.',
 ];

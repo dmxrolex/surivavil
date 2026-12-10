@@ -1,18 +1,18 @@
 import Phaser from 'phaser';
 import { clearUI, el, ICON, mount, sheet, unmount } from '../ui/ui';
 import { DIRS, WALK_FRAMES, type Dir } from '../art/cast';
-import { react, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
+import { music, react, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
 
-export type Speaker = 'Torin' | 'Obren' | 'Leoric';
+export type Speaker = 'Jonas' | 'Ob' | 'Lauren' | 'Martha' | 'Lily' | 'Sam';
 /** One line of dialogue. No speaker means the narrator. `react` plays a wordless sound
- *  (a sigh, a laugh...) as the line starts: the speaker's, or Torin's for narration. */
+ *  (a sigh, a laugh...) as the line starts: the speaker's, or Jonas's for narration. */
 export interface Line { who?: Speaker; text: string; auto?: number; react?: Reaction }
 
 /** Someone in the world who can walk and turn. */
 export interface Actor {
   sprite: Phaser.GameObjects.Sprite;
-  /** Texture key of the walk sheet, e.g. 'torin' uses 'torin-walk'. */
-  name: 'torin' | 'obren' | 'leoric';
+  /** Texture key of the walk sheet, e.g. 'jonas' uses 'jonas-walk'. */
+  name: 'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | 'sam';
   facing: Dir;
 }
 
@@ -29,7 +29,7 @@ export interface Spot {
   once?: boolean;
   /** Shows a small marker while unused. */
   marker?: boolean;
-  /** Torin notices it by himself when he walks close; no button needed. */
+  /** Jonas notices it by himself when he walks close; no button needed. */
   auto?: boolean;
 }
 
@@ -482,7 +482,7 @@ export abstract class StoryBase extends Phaser.Scene {
     const t = this.time.now;
     const bob = Math.round(Math.sin(t / 220) * 1.5);
 
-    // Torin's marker: a small bobbing arrow over his head while you control him.
+    // Jonas's marker: a small bobbing arrow over his head while you control him.
     const you = this.youArrow;
     if (you) {
       you.setVisible(show);
@@ -557,7 +557,7 @@ export abstract class StoryBase extends Phaser.Scene {
   private buildDialogue(): void {
     const ui = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.ui.add(o); return o; };
     this.box = ui(this.add.image(BOX.x, BOX.y, 'dlg-box').setOrigin(0).setScale(2).setVisible(false));
-    this.portrait = ui(this.add.image(PORTRAIT_POS.x, PORTRAIT_POS.y, 'portrait-torin', '0').setOrigin(0, 1).setScale(2).setVisible(false));
+    this.portrait = ui(this.add.image(PORTRAIT_POS.x, PORTRAIT_POS.y, 'portrait-jonas', '0').setOrigin(0, 1).setScale(2).setVisible(false));
     this.plate = ui(this.add.image(PLATE.x, PLATE.y, 'dlg-plate').setOrigin(0).setScale(2).setVisible(false));
     this.nextArrow = ui(this.add.image(BOX.x + BOX.w - 24, BOX.y + BOX.h - 16, 'dlg-next').setScale(2).setVisible(false));
     this.tweens.add({ targets: this.nextArrow, y: '+=2', duration: 420, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [2] });
@@ -672,7 +672,7 @@ export abstract class StoryBase extends Phaser.Scene {
   protected say(line: Line, opts: { pan?: boolean } = {}): Promise<void> {
     return new Promise((resolve) => {
       const who = line.who;
-      if (line.react) react(who ?? 'Torin', line.react);
+      if (line.react) react(who ?? 'Jonas', line.react);
       let textEl: HTMLElement;
       if (who) {
         this.showBox(who);
@@ -809,7 +809,7 @@ export abstract class StoryBase extends Phaser.Scene {
         ],
         [
           { label: 'Resume', icon: ICON.play, tint: '#2f3338', onSelect: () => this.closeMenu?.() },
-          { label: 'Restart prologue', icon: ICON.book, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); this.scene.start('Story'); } },
+          { label: 'Restart prologue', icon: ICON.book, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); music(0, 1, 1); this.scene.start('Field', { map: 'morning' }); } },
           { label: 'Back to title', icon: ICON.back, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); this.scene.start('Title', { quick: true }); } },
         ],
       ],

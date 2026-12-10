@@ -40,6 +40,13 @@ SOURCES = {
     'letter':     FS + '698/698199_8455865-hq.mp3',    # freesound.org/s/698199  "Opening and closing a letter" by Aurelon
     'paper_hands': FS + '693/693923_8455865-hq.mp3',   # freesound.org/s/693923  "Paper in hands" by Aurelon
     'kenney':     'https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip',  # Kenney "RPG sounds", CC0
+    # Music (CC0): "Catmint" by Kistol, opengameart.org/content/catmint (the looped version).
+    'catmint':    'https://opengameart.org/sites/default/files/catmint_in_c_major_looped.ogg',
+}
+
+# The family theme: played on the last morning, and again at the end.
+MUSIC = {
+    'theme': 'catmint',
 }
 
 # name -> (source, start s, length s, fade-out s, gain to peak dB)
@@ -131,7 +138,11 @@ def main():
         t = np.linspace(0, np.pi / 2, f)
         seg[:f] = seg[:f] * np.sin(t) + seg[n:n + f] * np.cos(t)
         write(name, seg[:n], 0, rms_db=peak)
-    print('wrote', len(CUTS) + len(LOOPS), 'sounds to', OUT)
+    for name, src in MUSIC.items():
+        # Music keeps its own loop points: only levelled to a quiet, even loudness.
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', fetch(src), '-af', 'loudnorm=I=-20:TP=-2:LRA=11',
+                        '-ac', '1', '-ar', '44100', '-b:a', '80k', os.path.join(OUT, name + '.mp3')], check=True)
+    print('wrote', len(CUTS) + len(LOOPS) + len(MUSIC), 'sounds to', OUT)
 
 
 if __name__ == '__main__':

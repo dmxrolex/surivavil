@@ -125,7 +125,7 @@ export class TitleScene extends Phaser.Scene {
       <p>${land.line}</p>
       <div class="chips">
         <span class="chip"><span class="swatch" style="background:${land.ramp[1]}"></span>${land.crystal}</span>
-        <span class="chip">${land.guardian ? 'Guardian · ' + land.guardian : 'Home of Torin'}</span>
+        <span class="chip">${land.guardian ? 'Guardian · ' + land.guardian : 'Home of Jonas'}</span>
       </div>
       <div class="dots">${dots}</div>`;
     card.classList.add('lift');
@@ -157,6 +157,6 @@ export class TitleScene extends Phaser.Scene {
     unmount(this.prompt);
     unmount(this.subtitle);
     this.cameras.main.fadeOut(900, 11, 12, 14);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Story'));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Field', { map: 'morning' }));
   }
 }

@@ -28,7 +28,7 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     for (const [name, shots] of Object.entries(SHEETS))
       registerFrames(scene, name, shots.map((shot) => drawPuppet(CAST[name as keyof typeof CAST], shot)));
     // Everyone can walk in four directions.
-    for (const name of ['torin', 'obren', 'leoric'] as const) {
+    for (const name of Object.keys(CAST) as (keyof typeof CAST)[]) {
       const tex = `${name}-walk`;
       registerFrames(scene, tex, walkSheet(CAST[name]));
       DIRS.forEach((d, di) => {
@@ -40,32 +40,41 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
         });
       });
     }
-    registerFrames(scene, 'torin-kneel', KNEEL_SHOTS.map((shot) => drawPuppet(CAST.torin, shot)));
-    if (scene.anims.exists('torin-kneel')) scene.anims.remove('torin-kneel');
+    registerFrames(scene, 'jonas-kneel', KNEEL_SHOTS.map((shot) => drawPuppet(CAST.jonas, shot)));
+    if (scene.anims.exists('jonas-kneel')) scene.anims.remove('jonas-kneel');
     scene.anims.create({
-      key: 'torin-kneel', repeat: -1,
-      frames: [{ key: 'torin-kneel', frame: '0', duration: 1500 }, { key: 'torin-kneel', frame: '1', duration: 1100 }],
+      key: 'jonas-kneel', repeat: -1,
+      frames: [{ key: 'jonas-kneel', frame: '0', duration: 1500 }, { key: 'jonas-kneel', frame: '1', duration: 1100 }],
     });
-    if (scene.anims.exists('torin-mine')) scene.anims.remove('torin-mine');
+    if (scene.anims.exists('jonas-mine')) scene.anims.remove('jonas-mine');
     scene.anims.create({
-      key: 'torin-mine', repeat: -1,
-      frames: [{ key: 'torin', frame: '0', duration: 620 }, { key: 'torin', frame: '1', duration: 260 }],
+      key: 'jonas-mine', repeat: -1,
+      frames: [{ key: 'jonas', frame: '0', duration: 620 }, { key: 'jonas', frame: '1', duration: 260 }],
     });
-    if (scene.anims.exists('obren-idle')) scene.anims.remove('obren-idle');
+    if (scene.anims.exists('ob-idle')) scene.anims.remove('ob-idle');
     scene.anims.create({
-      key: 'obren-idle', repeat: -1,
+      key: 'ob-idle', repeat: -1,
       frames: [
-        { key: 'obren', frame: '0', duration: 700 }, { key: 'obren', frame: '1', duration: 520 },
-        { key: 'obren', frame: '0', duration: 900 }, { key: 'obren', frame: '2', duration: 140 },
+        { key: 'ob', frame: '0', duration: 700 }, { key: 'ob', frame: '1', duration: 520 },
+        { key: 'ob', frame: '0', duration: 900 }, { key: 'ob', frame: '2', duration: 140 },
       ],
     });
-    if (scene.anims.exists('leoric-work')) scene.anims.remove('leoric-work');
+    const anim = (key: string, frames: [string, string, number][]) => {
+      if (scene.anims.exists(key)) scene.anims.remove(key);
+      scene.anims.create({ key, repeat: -1, frames: frames.map(([k, f, duration]) => ({ key: k, frame: f, duration })) });
+    };
+    anim('martha-stir', [['martha', '0', 520], ['martha', '1', 520]]);
+    anim('martha-idle', [['martha', '2', 2600], ['martha', '3', 140]]);
+    anim('lily-idle', [['lily', '0', 2200], ['lily', '1', 140], ['lily', '0', 1400], ['lily', '2', 900]]);
+    anim('sam-show', [['sam', '0', 380], ['sam', '1', 380], ['sam', '0', 380], ['sam', '1', 380], ['sam', '2', 140]]);
+    anim('sam-idle', [['sam', '3', 3000]]);
+    if (scene.anims.exists('lauren-work')) scene.anims.remove('lauren-work');
     scene.anims.create({
-      key: 'leoric-work', repeat: -1,
+      key: 'lauren-work', repeat: -1,
       frames: [
-        { key: 'leoric', frame: '0', duration: 420 }, { key: 'leoric', frame: '1', duration: 320 },
-        { key: 'leoric', frame: '0', duration: 420 }, { key: 'leoric', frame: '1', duration: 900 },
-        { key: 'leoric', frame: '2', duration: 140 }, { key: 'leoric', frame: '1', duration: 400 },
+        { key: 'lauren', frame: '0', duration: 420 }, { key: 'lauren', frame: '1', duration: 320 },
+        { key: 'lauren', frame: '0', duration: 420 }, { key: 'lauren', frame: '1', duration: 900 },
+        { key: 'lauren', frame: '2', duration: 140 }, { key: 'lauren', frame: '1', duration: 400 },
       ],
     });
   }],
@@ -121,6 +130,13 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     registerFrames(scene, 'goal-pin', [ruins.goalPin()]);
     registerFrames(scene, 'goal-arrow', [ruins.goalArrow()]);
     registerFrames(scene, 'ring', [ruins.ring()]);
+    registerFrames(scene, 'hearth-lit', [ruins.hearthLit(0), ruins.hearthLit(1)]);
+    registerAnim(scene, 'hearth-fire', 'hearth-lit', [0, 1], 5);
+    registerFrames(scene, 'table-set', [ruins.tableSet()]);
+    registerFrames(scene, 'bed-made', [ruins.bedMade()]);
+    registerFrames(scene, 'rug', [ruins.rug()]);
+    registerFrames(scene, 'stool', [ruins.stool()]);
+    registerFrames(scene, 'blue-stone', [ruins.blueStone()]);
   }],
   ['Walking the old roads', (scene) => {
     for (const m of Object.values(MAPS)) {

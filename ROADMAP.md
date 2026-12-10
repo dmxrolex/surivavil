@@ -20,7 +20,7 @@ These are settled. We only change them on purpose, by editing this section.
 | Dialogue | **Classic RPG conversation box**: pixel-art stone frame with brass corner brackets, a large 100×100 portrait bust (shown at 2×) that talks and blinks, a name plate, and a pixel font (Pixelify Sans) with a flat drop shadow. The camera pans to whoever is speaking. |
 | Tech | **TypeScript + Phaser 4** (2D WebGL engine, *not* three.js) + Vite. Desktop build is wrapped with **Electron** for Steam (Phase 9). Online server: **Node.js + Colyseus** (authoritative rooms) + PostgreSQL (Phase 9+). |
 | Tone | **Hard.** The loss stays raw: no softening of the prologue, injuries, grief or death. |
-| Monetization | Free-to-play friendly with **paid power allowed**: paid currency, battle pass, characters with stat perks, stronger weapons and upgrades. See section 5. |
+| Monetization | Free-to-play friendly with **paid power allowed**: paid currency, battle pass, characters with stat perks, stronger weapons and upgrades. See section 6. |
 | Build order | **Story mode first**, then the online layers on top of the same world. |
 
 Why Phaser and not a heavier engine: it is built for exactly this kind of 2D pixel game, it runs on PC through Electron, and *Vampire Survivors* was originally built on Phaser before moving engines in its 1.6 update ([Phaser news](https://phaser.io/news/2024/02/vampire-survivors-space-54)). Our UI can be real HTML/CSS, which is how we get the clean, rounded iPhone-style interface without fighting the engine.
@@ -29,38 +29,38 @@ Why Phaser and not a heavier engine: it is built for exactly this kind of 2D pix
 
 ## 1. The cast (renamed)
 
-The old-time setting gets old-world names: short, strong and easy to remember.
+Plain, everyday names that are easy to remember.
 
 | Old name | New name | Who they are |
 |---|---|---|
-| Kevin | **Torin Ashvale** | Protagonist. Miner and toolmaker. Lost his first family in the Collapse. |
-| Kevin's first wife | **Hanna Ashvale** | Died in the Collapse. Appears in memory fragments. |
-| Kevin's children | **Elin** (daughter, 9) and **Jory** (son, 6) | Died in the Collapse. Elin's drawings and Jory's carved toy are key memory items. |
-| OB | **Obren "Ob" Marrow** | Geologist. Loud, loyal and funny. The friend who stays true. |
-| Leon | **Leoric Venn** | Engineer. Brilliant and proud. **Mid-game betrayal**: he joins the faction that wants to harness the crystals. |
-| Maria | **Liora** | Medic. Arrives bleeding with her son. Becomes Torin's second wife. |
-| Maria's son | **Teo** | 7 years old. Scared of Torin at first, then copies him at the workbench. |
-| Old visitor | **Edrin Hale** | Former supplier to Gorr's project. Carries a secret guilt. |
-| Edrin's son | **Calder Hale** | Missing. His trail runs through all seven lands. |
-| Gorr | **Gorrath Vey** ("Gorr") | The scientist. Built the Sevenfold Engine to cure his daughter's lungs. |
-| Gorr's daughter | **Yara Vey** | Survived. Can sense the crystals. |
+| Kevin | **Jonas** | Protagonist. Miner and toolmaker. Lost his first family in the Collapse. |
+| Kevin's first wife | **Martha** | Died in the Collapse. Appears in memory fragments. |
+| Kevin's children | **Lily** (daughter, 9) and **Sam** (son, 6) | Died in the Collapse. Lily's green ribbon and Sam's carved horse are key memory items. |
+| OB | **Ob** | Geologist. Big, loud, loyal and funny. The friend who stays true. |
+| Leon | **Lauren** | Engineer. Brilliant and proud. **Mid-game betrayal**: she joins the faction that wants to harness the crystals. |
+| Maria | **Maria** | Medic. Arrives bleeding with her son. Becomes Jonas's second wife. |
+| Maria's son | **Teo** | 7 years old. Scared of Jonas at first, then copies him at the workbench. |
+| Old visitor | **Edwin Hale** | Former supplier to Gorr's project. Carries a secret guilt. |
+| Edwin's son | **Cal Hale** | Missing. His trail runs through all seven lands. |
+| Gorr | **Doctor Gorr** | The scientist. Built the great machine (the Engine) to cure his daughter's lungs. |
+| Gorr's daughter | **Yara** | Survived. Can sense the crystals. |
 
-### The ten playable characters (8 men, 2 women)
+### The ten playable characters (7 men, 3 women)
 
 | # | Name | Role | Perk (paid/unlockable, stacks with gear) |
 |---|---|---|---|
-| 1 | **Torin** | Miner | Free. No perk. |
-| 2 | **Obren** | Geologist | Rare ore glows nearby; +10% mining yield |
-| 3 | **Leoric** | Engineer | Gadget cooldowns −15% |
-| 4 | **Calder** | Ranger | +12% move speed |
-| 5 | **Rurik** | Ironclad | +15% max HP; heavy weapons recover 10% faster |
-| 6 | **Soren** | Marksman | Bow and crossbow damage +12% |
-| 7 | **Ivek** | Duelist | Attack speed +10%; critical hit chance +5% |
-| 8 | **Haldor** | Warden | Takes 10% less damage; stronger block |
-| 9 | **Liora** | Medic | Healing +20%; heals nearby allies in co-op |
+| 1 | **Jonas** | Miner | Free. No perk. |
+| 2 | **Ob** | Geologist | Rare ore glows nearby; +10% mining yield |
+| 3 | **Lauren** | Engineer | Gadget cooldowns −15% |
+| 4 | **Cal** | Ranger | +12% move speed |
+| 5 | **Rory** | Ironclad | +15% max HP; heavy weapons recover 10% faster |
+| 6 | **Finn** | Marksman | Bow and crossbow damage +12% |
+| 7 | **Ivan** | Duelist | Attack speed +10%; critical hit chance +5% |
+| 8 | **Hal** | Warden | Takes 10% less damage; stronger block |
+| 9 | **Maria** | Medic | Healing +20%; heals nearby allies in co-op |
 | 10 | **Yara** | Resonant | Elemental damage +15%; can see buried crystal chests |
 
-In **story mode** you are always Torin, because the story is his. Other characters change your look and perk in co-op, Haven, expeditions and Border War. Story-wise they are survivors you meet and recruit.
+In **story mode** you are always Jonas, because the story is his. Other characters change your look and perk in co-op, Haven, expeditions and Border War. Story-wise they are survivors you meet and recruit.
 
 ---
 
@@ -70,28 +70,39 @@ We looked at games that are doing well right now in this space, to borrow what w
 
 - **Territory control keeps guild players coming back.** In *Albion Online*, guild territory has a daily "prime time" window when it can be attacked, attackers plant a siege banner, defences have upgradable layers, and castles score season points every few hours. Contest never fully stops, so holding land takes daily effort ([Guild Order: territory management](https://guildorder.com/games/albion/wiki/territory-management), [seasons and territory warfare](https://guildorder.com/games/albion/wiki/seasons-and-territory-warfare)). **We take:** daily attack windows, banners, defence layers and season scoring.
 - **Battle passes need a real free track.** Common practice is a free track plus a premium track that is the best value in the game ([Google Play guidance](https://goo.gle/3htI67y)). A thin free track drives free players away, which hollows out the game and eventually drives payers away too ([battle pass design guide](https://abratabia.com/game-economy/battle-pass-design.php)). *Battlefield 2042* gives 30 of 100 tiers to everyone ([EA](https://www.ea.com/games/battlefield/battlefield-2042/game-overview/economy-of-battlefield)). **We take:** free track about 30% of reward value; premium includes some paid currency back.
-- **Two currencies, one exchange rate.** Soft currency comes from play; hard currency is scarce and mostly bought. The most important number is the exchange rate between *player time* and money ([Unity economy guide](https://unity.com/resources/game-economy-design-guide)). **We take:** Marks (free) and Seedstones (paid), both described in section 5, with every price checked in "minutes of play".
+- **Two currencies, one exchange rate.** Soft currency comes from play; hard currency is scarce and mostly bought. The most important number is the exchange rate between *player time* and money ([Unity economy guide](https://unity.com/resources/game-economy-design-guide)). **We take:** Marks (free) and Seedstones (paid), both described in section 6, with every price checked in "minutes of play".
 - **Our genre mix is uncommon.** The search found pixel farming games with co-op (e.g. *Territory: Farming and Warfare* on [Steam](https://store.steampowered.com/app/1455910/Territory_Farming_and_Warfare/)) and territory games with no farming, but nothing that combines a hard story, farming and clan territory war. That gap is our pitch.
 - **Multiplayer in our stack is proven.** Authoritative servers for 2D games are a standard pattern: the server runs the real game state and clients only send inputs ([Godot dedicated server guide](https://gsb.supercraft.host/blog/godot-multiplayer-dedicated-server-backend/), same idea we'll use with Colyseus).
 
 ---
 
-## 3. Story spine (short version)
+## 3. How we write
+
+From research on why story games make people feel loss (The Last of Us prologue, Heavy Rain's family theme, What Remains of Edith Finch, and writing advice on grief and dialogue):
+
+- **Let the player love them first.** Time spent with the family before the loss is what makes the loss hurt. The prologue opens with a playable morning at home.
+- **Set it up, pay it off.** Small things from the morning come back in the ruins: Sam's crooked horse leg, Lily's green ribbon and the blue stone Jonas promised her, the stew, "be home before the lamps are lit".
+- **Plain words, short lines.** No fancy vocabulary. Read every line out loud. Cut the first few words of most lines.
+- **Say less than you feel.** Grief shows in objects and in what people don't say ("I'm late, Martha."), not in big speeches.
+- **People don't answer each other perfectly.** Jokes in the middle of fear, questions answered with questions.
+- **Music is rare.** The family theme plays on the morning, then nothing until the end, when it comes back slower.
+
+## 4. Story spine (short version)
 
 Detailed chapter scripts get written at the start of each story phase.
 
-1. **Prologue: The Last Three Days.** Torin, Obren and Leoric are underground when Gorr's Sevenfold Engine explodes. Three days later they climb out. Torin's village is ash. Nothing is left of Hanna, Elin and Jory to bury.
-2. **Chapter 1: A Year of Silence.** They make a homestead in Verdant Hollow. This is the tutorial: farm, chop, mine, craft and cook. Obren and Leoric leave to investigate.
-3. **Chapter 2: The Visitor.** Edrin explains the crystals and the creeping borders. Torin refuses. While cutting logs he finds Liora and Teo, both bleeding.
-4. **Chapter 3: A New Home.** Slow trust, shared meals, Teo's bed and the memory box. Marriage happens off-screen; Teo is adopted. Torin never forgets his first family.
-5. **Chapter 4: The Border.** Mining far from home, Torin sees Dustreach has eaten a kilometre of forest in months. He agrees to Edrin's plan.
+1. **Prologue: Millbrook.** A playable last morning at home (Martha, Lily, Sam), then the mine. Jonas, Ob and Lauren are underground when Gorr's great machine explodes. Three days later they climb out. Jonas's village is ash. Nothing is left of Martha, Lily and Sam to bury.
+2. **Chapter 1: A Year of Silence.** They make a homestead in Green Hollow. This is the tutorial: farm, chop, mine, craft and cook. Ob and Lauren leave to investigate.
+3. **Chapter 2: The Visitor.** Edwin explains the crystals and the creeping borders. Jonas refuses. While cutting logs he finds Maria and Teo, both bleeding.
+4. **Chapter 3: A New Home.** Slow trust, shared meals, Teo's bed and the memory box. Marriage happens off-screen; Teo is adopted. Jonas never forgets his first family.
+5. **Chapter 4: The Border.** Mining far from home, Jonas sees Dustreach has eaten a kilometre of forest in months. He agrees to Edwin's plan.
 6. **Chapters 5–11: The Seven Lands.** One land per chapter, in a flexible order after the first. Each land has its people, its problem, a piece of Gorr's journal, and a guardian. Each guardian is a fragment of Gorr; every guardian you defeat makes the remaining ones stronger.
-   - **Midpoint betrayal:** Leoric returns working with the Kindled, a faction that wants to harness the crystals.
-   - **Edrin's guilt:** he sold Gorr the rare materials and pushed him to run the engine early.
+   - **Midpoint betrayal:** Lauren returns working with the Kindled, a faction that wants to harness the crystals.
+   - **Edwin's guilt:** he sold Gorr the rare materials and pushed him to run the engine early.
    - **Yara revealed:** Gorr's daughter is alive.
    - **Moral choice at each guardian:** fully stabilise the crystal (safer world, that land suffers) or leave it partly alive (the land thrives, more risk later). These choices shape the ending.
-7. **Finale: The Sevenfold Silence.** All seven fragments merge into the last guardian. The borders stop. The lands stay different, but stop eating each other.
-8. **Epilogue.** Torin, Liora and Teo plant a tree like the one by Torin's first home.
+7. **Finale: The Great Silence.** All seven fragments merge into the last guardian. The borders stop. The lands stay different, but stop eating each other.
+8. **Epilogue.** Jonas, Maria and Teo plant a tree like the one by Jonas's first home.
 
 ### Side content that keeps it long
 
@@ -99,8 +110,8 @@ Detailed chapter scripts get written at the start of each story phase.
 |---|---|
 | Handcrafted side stories (8–12 per land) | One-time, high quality |
 | Character arcs (5–6 stages per NPC; they move in, open shops, teach recipes) | Medium |
-| Memory fragments (Hanna, Elin, Jory) and Gorr's 70 journal pages | Long collectibles |
-| Calder's trail across all seven lands | Long thread |
+| Memory fragments (Martha, Lily, Sam) and Gorr's 70 journal pages | Long collectibles |
+| Cal's trail across all seven lands | Long thread |
 | Bounty and request boards | Endless, light |
 | World events: sandstorms reveal ruins, blood eclipses, frost migrations, guardian echoes | Recurring |
 | **Border creep**: lands slowly spread in the world; you push them back with purifier posts and replanting | Endless; the base of Border War |
@@ -109,13 +120,13 @@ Target: about 40 hours of main story and about 100 hours with side content. Afte
 
 ---
 
-## 4. Multiplayer and social
+## 5. Multiplayer and social
 
 Built **after** story mode works, on the same world and systems.
 
 ### Layers (in build order)
 
-1. **Co-op story (2–4 players).** The host plays Torin; friends join as recruited survivors.
+1. **Co-op story (2–4 players).** The host plays Jonas; friends join as recruited survivors.
 2. **Homestead visits.** Visit friends' farms, leave gifts, help water crops, show off decor.
 3. **Haven (social hub town).** Meet, trade, use shops, take group bounties, show cosmetics.
 4. **Clans.** Up to 30 members, with roles (Chief, Officer, Member), a clan hall, clan bank and clan level.
@@ -136,7 +147,7 @@ Built **after** story mode works, on the same world and systems.
 
 ---
 
-## 5. Economy and monetization
+## 6. Economy and monetization
 
 ### Currencies
 
@@ -170,7 +181,7 @@ Built **after** story mode works, on the same world and systems.
 
 ---
 
-## 6. Roadmap: phases
+## 7. Roadmap: phases
 
 Each phase lists what gets built and what "done" means. Tick boxes as we go.
 
@@ -183,25 +194,28 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - [x] Loading screen with a deliberate pace: a pixel sapling grows as it loads, a rounded progress bar, lore lines
 - [x] Title: pixel planet Titan rotating, "TITAN" pixel logo, "The Last Green" subtitle
 - [x] The Eight Lands intro: the planet turns to each land and highlights it, with a name card (skippable)
-- [x] Lands directly in Story Mode: Prologue chapter card and the opening mine scene (Torin, Obren and Leoric animated, flickering lanterns, the Collapse quake, "Three days later")
+- [x] Lands directly in Story Mode: Prologue chapter card and the opening mine scene (Jonas, Ob and Lauren animated, flickering lanterns, the Collapse quake, "Three days later")
 - [x] Mode switcher on Esc: Story (active); Co-op, Haven and Border War shown as locked
-- [x] Classic dialogue box with talking/blinking portraits for Torin, Obren and Leoric; camera follows the speaker
+- [x] Classic dialogue box with talking/blinking portraits for Jonas, Ob and Lauren; camera follows the speaker
 - [x] Characters redrawn with bigger heads and readable faces; close 2× gameplay camera
 - **Done when:** you run `npm run dev` and see the whole sequence without errors.
 
 ### Phase 2: Prologue playable
 - [x] Player movement (WASD or arrows, 8-way movement with 4 facings), 6-frame walk cycle drawn from the puppet, camera follow, collision with props and people
-- [x] First playable beat: walk Torin over to Obren and press Space to talk
-- [x] Tile map system (16 px): maps written as character grids, baked into one texture each. 3/4 walls show faces and tops, floors blend along ragged edges, light falls off in flat bands from lamps, collision comes from the tiles. Maps: the collapsed tunnel with the vent shaft, the burnt village, Torin's home
+- [x] First playable beat: walk Jonas over to Ob and press Space to talk
+- [x] Tile map system (16 px): maps written as character grids, baked into one texture each. 3/4 walls show faces and tops, floors blend along ragged edges, light falls off in flat bands from lamps, collision comes from the tiles. Maps: the collapsed tunnel with the vent shaft, the burnt village, Jonas's home
 - [x] Interaction (E): inspect objects, read notes on paper, pick things up, talk to people; a bobbing marker on things worth a look
 - [x] Dialogue box system (portraits, typewriter, choices in a rounded list; choices are saved as story flags)
 - [x] Scripted cutscenes: camera pans, characters walking on paths, climbing the ladder, fades and captions
 - [x] The ruined home scene and the jump to "One year later" (then the Chapter One card)
 - [x] Ambient sound and music hooks (`ambient()` and `sfx()`; for now made with Web Audio noise and tones)
-- **Done when:** you can play the full prologue from the mine to the ruined home. Done.
+- [x] Recorded sound (CC0): footsteps by surface, reactions per character, ladder, paper and letters, ambient beds
+- [x] Guidance: objective card, goal pin and edge arrow, minimap, marker over Jonas; things Jonas recognises trigger on approach
+- [x] Story rewrite: the last morning at home with Martha, Lily and Sam (new characters and portraits), plain dialogue, setups that pay off in the ruins, the family theme (music) at the start and the end
+- **Done when:** you can play the full prologue from the last morning to the ruined home. Done.
 
 ### Phase 3: Chapter 1, the life loop
-- [ ] Homestead map in Verdant Hollow
+- [ ] Homestead map in Green Hollow
 - [ ] Inventory and hotbar (rounded iOS-like UI)
 - [ ] Tools: axe, pickaxe, hoe, watering can
 - [ ] Farming: till, plant, water, grow stages, harvest
@@ -209,7 +223,7 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - [ ] Crafting bench and recipes; cooking
 - [ ] Day and night cycle; sleep; calendar
 - [ ] Save and load (local)
-- [ ] Obren and Leoric leave (story beat)
+- [ ] Ob and Lauren leave (story beat)
 - **Done when:** you can live one in-game week on the homestead and save.
 
 ### Phase 4: Combat and the first expedition
@@ -220,10 +234,10 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - [ ] Death and respawn at home (the game is hard: you lose carried Marks, which you can recover)
 - **Done when:** a full "leave home, fight, loot, come back, upgrade" loop is fun.
 
-### Phase 5: Chapters 2–3, Edrin, Liora and Teo
+### Phase 5: Chapters 2–3, Edwin, Maria and Teo
 - [ ] NPC system: schedules, relationship hearts, gifts
 - [ ] Quest system: journal, objectives, rewards
-- [ ] Edrin's visit; finding Liora and Teo; the trust arc events
+- [ ] Edwin's visit; finding Maria and Teo; the trust arc events
 - [ ] Home upgrade stages 1–2
 - [ ] Memory fragment collectibles (first 3)
 - **Done when:** chapters 2–3 are playable start to finish.
@@ -243,7 +257,7 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - **Done when:** the economy can be tested with real play-time numbers.
 
 ### Phase 8: The remaining six lands
-One milestone per land: Cinderdeep, Redwake, Ashen Veil, Frostglass, Thornwild, Stormreach. Leoric's betrayal and Yara's reveal happen along the way. Then the finale and epilogue.
+One milestone per land: Cinderdeep, Redwake, Ashen Veil, Frostglass, Thornwild, Stormreach. Lauren's betrayal and Yara's reveal happen along the way. Then the finale and epilogue.
 - **Done when:** the story can be finished.
 
 ### Phase 9: Going online and Steam
@@ -278,7 +292,7 @@ One milestone per land: Cinderdeep, Redwake, Ashen Veil, Frostglass, Thornwild, 
 
 ---
 
-## 7. How we work
+## 8. How we work
 
 - One phase at a time, in order. A phase isn't "done" until its **Done when** line is true.
 - Each step is committed so we can always go back.

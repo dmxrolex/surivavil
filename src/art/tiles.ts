@@ -30,6 +30,8 @@ export interface MapDef {
   lights?: Light[];
   /** 0 = lit everywhere; 3 = pitch black away from the lights. */
   dark?: number;
+  /** Fire marks on floors and walls. Off for the village before the Collapse. */
+  burnt?: boolean;
 }
 
 export interface BakedMap {
@@ -58,12 +60,15 @@ const WALLS: Record<Wall, { face: Ramp4; top: Ramp4; height: 1 | 2 }> = {
 const RUBBLE: Ramp4 = ['#7a736a', '#615b54', '#4a4540', '#34312d'];
 const VOID = '#0b0c0e';
 const SOOT = '#2a2522';
+/** Set per bake: whether the fire has been through this map. */
+let BURNT = true;
 const DARK = '#0c0d10';
 
 const isWall = (k: Kind): k is Wall => k === 'rock' || k === 'ruin' || k === 'bank';
 const isFloor = (k: Kind): k is Floor => k in FLOORS;
 
 export function bakeMap(def: MapDef): BakedMap {
+  BURNT = def.burnt ?? true;
   const rows = def.rows.length, cols = Math.max(...def.rows.map((r) => r.length));
   const W = cols * TILE, H = rows * TILE;
   const p = new PixelCanvas(W, H);
@@ -261,7 +266,7 @@ function paintFloor(f: Floor, x: number, y: number, seed: number): string {
       if (d2 - d1 < 1.3) return ramp[3];
       const lit = (sx - x) * 0.7 + (sy - y);
       // Soot from the fire darkens whole patches of the square.
-      const soot = fbm2(x * 0.035, y * 0.035, 2, seed + 23) > 0.3 ? 1 : 0;
+      const soot = BURNT && fbm2(x * 0.035, y * 0.035, 2, seed + 23) > 0.3 ? 1 : 0;
       const base = Math.min(2, (h < 0.35 ? 2 : h < 0.8 ? 1 : 0) + soot);
       if (lit > 1.8) return ramp[Math.max(0, base - 1)];
       if (lit < -2.2 || d2 - d1 < 2.2) return ramp[Math.min(3, base + 1)];
@@ -272,7 +277,7 @@ function paintFloor(f: Floor, x: number, y: number, seed: number): string {
       const seam = (x + row * 23) % 37 === 0;
       if (y % 5 === 4 || seam) return ramp[3];
       const burn = fbm2(x * 0.06, y * 0.06, 3, seed + 9);
-      if (burn > 0.22) return burn > 0.38 ? '#1f1b19' : SOOT;
+      if (BURNT && burn > 0.22) return burn > 0.38 ? '#1f1b19' : SOOT;
       const n = fbm2(x * 0.2, row * 3.1, 1, seed + 3) + d;
       return y % 5 === 0 ? ramp[0] : n > 0.2 ? ramp[1] : ramp[2];
     }
@@ -300,7 +305,7 @@ function paintFace(k: Wall, ramp: Ramp4, x: number, y: number, fy: number, fh: n
     const off = (course * 5) % 9;
     if ((fy - 3) % 4 === 3 || (x + off) % 9 === 0) return ramp[3];
     const soot = fbm2(x * 0.09, y * 0.12, 3, seed + 21) + (fy / fh) * 0.5;
-    if (soot > 0.55) return SOOT;
+    if (BURNT && soot > 0.55) return SOOT;
     return (x + off) % 9 === 1 || (fy - 3) % 4 === 0 ? ramp[0] : soot > 0.32 ? ramp[2] : ramp[1];
   }
   if (k === 'bank') {

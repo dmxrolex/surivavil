@@ -17,7 +17,7 @@ export interface Land {
 
 export const LANDS: Land[] = [
   {
-    id: 'verdant', name: 'Verdant Hollow', epithet: 'The Last Green', crystal: 'No crystal',
+    id: 'verdant', name: 'Green Hollow', epithet: 'The Last Green', crystal: 'No crystal',
     line: 'The only land the blast spared. Forests, rivers and the last farms on Titan. It shrinks a little every night.',
     guardian: null, lon: 0, lat: 8, weight: 1.45,
     ramp: ['#8fae68', '#6f9150', '#557540', '#3e5833'],

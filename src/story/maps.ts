@@ -15,14 +15,18 @@ export interface MapObject {
   block?: [number, number];
   frame?: string;
   flipX?: boolean;
+  /** An animation to loop on it (the fire in the hearth). */
+  anim?: string;
+  /** Lies flat on the floor: always drawn under people. */
+  flat?: boolean;
 }
 
 export interface StoryMap extends MapDef {
   id: string;
   objects: MapObject[];
   marks: Record<string, [number, number]>;
-  /** Falling ash outdoors, floating dust underground. */
-  air: 'dust' | 'ash';
+  /** Falling ash outdoors, floating dust underground or in a sunny room. */
+  air: 'dust' | 'ash' | 'none';
   /** Smoke columns rising from ruins. */
   smoke?: [number, number][];
 }
@@ -120,7 +124,7 @@ export const TUNNEL: StoryMap = {
     { tex: 'tin', x: 262, y: 142 },
   ],
   marks: {
-    torin: [140, 150], obren: [218, 132], leoric: [528, 126], lantern: [238, 120],
+    jonas: [140, 150], ob: [218, 132], lauren: [528, 126], lantern: [238, 120],
     shaft: [496, 98], collapse: [68, 140], pick: [120, 166], tin: [262, 142],
     climb: [496, 72],
   },
@@ -141,7 +145,7 @@ function village(): StoryMap {
   g.rect(26, 2, 34, 2, 'B');
   g.rect(16, 9, 3, 2, '='); // the ramp down
   g.rect(4, 3, 10, 6, 'a');
-  // Roads: down from the ramp, along the square, east to Torin's row.
+  // Roads: down from the ramp, along the square, east to Jonas's row.
   g.road(16, 10, 16, 20, '=');
   g.rect(14, 18, 14, 8, 'c'); // the square
   g.road(27, 22, 47, 22, '=');
@@ -153,7 +157,7 @@ function village(): StoryMap {
   g.house(2, 14, 9, 7, 'a', [[8, 3], [8, 4], [2, 6], [4, 0]]);
   g.house(30, 26, 8, 7, 'P', [[3, 0], [4, 0], [7, 4], [0, 2]]);
   g.house(3, 26, 9, 8, 'a', [[8, 2], [8, 3], [5, 7], [0, 5]]);
-  // Torin's house: the door faces the road.
+  // Jonas's house: the door faces the road.
   g.house(43, 28, 11, 9, 'P', [[4, 0], [5, 0], [10, 6]]);
   // Rubble from fallen walls and roofs.
   for (const [c, r] of [[31, 9], [33, 8], [43, 8], [54, 11], [55, 12], [5, 17], [33, 29], [7, 30], [20, 12], [38, 17], [24, 33], [57, 20], [56, 30]] as const) g.set(c, r, 'R');
@@ -185,7 +189,7 @@ function village(): StoryMap {
     ],
     smoke: [[500, 120], [700, 110], [90, 280], [860, 180], [540, 470]],
     marks: {
-      shaft: [120, 104], start: [150, 132], obren: [176, 134], leoric: [124, 136],
+      shaft: [120, 104], start: [150, 132], ob: [176, 134], lauren: [124, 136],
       lookout: [280, 138], square: [330, 330], door: [768, 452], well: [344, 362],
       notice: [420, 332], partL: [-20, 360], view: [560, 330],
     },
@@ -227,5 +231,39 @@ function home(): StoryMap {
 }
 export const HOME = home();
 
-export const MAPS: Record<string, StoryMap> = { tunnel: TUNNEL, village: VILLAGE, home: HOME };
+// ------------------------------------------------------------------ the last morning
+
+/** The same house on the morning before the Collapse: whole, warm, and full. */
+function morning(): StoryMap {
+  const g = new Grid(22, 15, ',');
+  g.scatter(5, 30, ',', '.');
+  g.road(10, 12, 10, 14, '=');
+  g.house(3, 1, 16, 12, 'P', [[7, 11], [8, 11]]);
+  g.rect(12, 2, 1, 10, 'S');
+  g.set(12, 6, 'P').set(12, 7, 'P');
+  return {
+    id: 'morning',
+    rows: g.toRows(),
+    legend: LEGEND,
+    under: 'plank',
+    seed: 77,
+    burnt: false,
+    air: 'dust',
+    objects: [
+      { tex: 'rug', x: 128, y: 112, flat: true },
+      { tex: 'hearth-lit', x: 128, y: 76, block: [36, 10], anim: 'hearth-fire' },
+      { tex: 'table-set', x: 96, y: 160, block: [36, 10] },
+      { tex: 'stool', x: 66, y: 158, block: [10, 4] },
+      { tex: 'stool', x: 126, y: 158, block: [10, 4] },
+      { tex: 'bed-made', x: 252, y: 100, block: [26, 14] },
+    ],
+    marks: {
+      jonas: [196, 104], martha: [128, 92], lily: [96, 132], sam: [236, 132],
+      door: [176, 184], out: [176, 236], kitchen: [150, 130],
+    },
+  };
+}
+export const MORNING = morning();
+
+export const MAPS: Record<string, StoryMap> = { morning: MORNING, tunnel: TUNNEL, village: VILLAGE, home: HOME };
 export { t as tileCentre };

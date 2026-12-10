@@ -4,7 +4,7 @@ import { rng } from './noise';
 import { stone } from './tiles';
 
 // Objects for the prologue after the Collapse: the dark tunnel, the burnt
-// village and Torin's home. Flat tones lit from the top-left, outlined.
+// village and Jonas's home. Flat tones lit from the top-left, outlined.
 
 const WOOD = ['#80593c', '#6b4a32', '#4f3624', '#3a281b'] as const;
 const CHAR = ['#4a3c33', '#3a2f28', '#2a221d', '#1d1815'] as const;
@@ -150,7 +150,7 @@ export function wagon(): PixelCanvas {
   return p.outline(C.outline);
 }
 
-/** The hearth in Torin's house, with the stew pot still hanging. */
+/** The hearth in Jonas's house, with the stew pot still hanging. */
 export function hearth(): PixelCanvas {
   const p = new PixelCanvas(40, 44);
   // Chimney stub.
@@ -198,7 +198,7 @@ export function bed(): PixelCanvas {
   return p.outline(C.outline);
 }
 
-/** Jory's wooden horse. One leg is his own carving, crooked. */
+/** Sam's wooden horse. One leg is his own carving, crooked. */
 export function toyHorse(): PixelCanvas {
   const p = new PixelCanvas(13, 12);
   p.rect(3, 4, 7, 3, WOOD[0]); p.rect(3, 6, 7, 1, WOOD[1]);
@@ -210,7 +210,7 @@ export function toyHorse(): PixelCanvas {
   return p.outline(C.outline);
 }
 
-/** Elin's green ribbon, the only green thing left. */
+/** Lily's green ribbon, the only green thing left. */
 export function ribbon(): PixelCanvas {
   const p = new PixelCanvas(13, 9);
   p.set(2, 4, '#6f9150'); p.set(3, 3, '#8fae68'); p.set(4, 3, '#8fae68'); p.set(5, 4, '#6f9150');
@@ -219,7 +219,7 @@ export function ribbon(): PixelCanvas {
   return p.outline(C.outline);
 }
 
-/** Torin's lunch tin with Hanna's folded note. */
+/** Jonas's lunch tin with Martha's folded note. */
 export function tin(): PixelCanvas {
   const p = new PixelCanvas(13, 10);
   p.rect(2, 3, 9, 5, IRON[1]); p.rect(2, 3, 9, 1, IRON[0]); p.rect(2, 7, 9, 1, IRON[3]);
@@ -228,7 +228,7 @@ export function tin(): PixelCanvas {
   return p.outline(C.outline);
 }
 
-/** Torin's pick, the haft split in two. */
+/** Jonas's pick, the haft split in two. */
 export function brokenPick(): PixelCanvas {
   const p = new PixelCanvas(20, 11);
   p.line(2, 7, 9, 5, WOOD[1]); p.line(2, 8, 9, 6, WOOD[2]);
@@ -298,4 +298,90 @@ export function ring(): PixelCanvas {
   const p = new PixelCanvas(29, 11);
   for (let a = 0; a < Math.PI * 2; a += 0.02) p.set(Math.round(14 + Math.cos(a) * 13), Math.round(5 + Math.sin(a) * 4.5), '#cfe0a8');
   return p;
+}
+
+// ---------------------------------------------------------------- the house before
+
+/** The hearth on the last morning: a fire under the pot. Two frames of flicker. */
+export function hearthLit(f: number): PixelCanvas {
+  const p = new PixelCanvas(40, 44);
+  for (let y = 0; y < 30; y++)
+    for (let x = 4; x < 36; x++) {
+      const course = Math.floor(y / 5), off = (course % 2) * 4;
+      let c: string = (x + off) % 8 === 0 || y % 5 === 4 ? STONE[3] : x < 10 ? STONE[1] : x > 30 ? STONE[3] : STONE[2];
+      if (y < 2) c = STONE[0];
+      if (y > 8 && x > 10 && x < 30) c = y % 5 === 4 ? '#2a1d16' : '#33231a';
+      p.set(x, y, c);
+    }
+  // The fire: logs, then flames in flat tones, warmest at the base.
+  p.rect(13, 25, 14, 2, WOOD[2]); p.rect(14, 24, 12, 1, WOOD[1]);
+  const flame = f ? ['..o...o.', '.oyo.oyo', 'oyyyoyyo', 'oywwwwyo', 'yywwwwyy'] : ['...o..o.', '..oyooyo', '.oyyyyyo', 'oyywwwyo', 'yywwwwyy'];
+  flame.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (ch === '.') return;
+    p.set(16 + i, 19 + j, ch === 'o' ? '#c0603c' : ch === 'y' ? '#dd9a4c' : '#efd08a');
+  }));
+  // The pot on its chain, with stew.
+  p.line(20, 9, 20, 13, IRON[2]);
+  p.ellipse(20, 17, 6, 4, IRON[3]);
+  p.rect(14, 13, 13, 2, IRON[1]); p.rect(15, 13, 4, 1, IRON[0]);
+  p.ellipse(20, 14, 5, 1, '#8a5a36');
+  p.set(18, 14, '#a8744a');
+  p.rect(2, 28, 36, 4, STONE[1]); p.rect(2, 28, 36, 1, STONE[0]); p.rect(2, 31, 36, 1, STONE[3]);
+  return p.outline(C.outline);
+}
+
+/** The kitchen table, laid for breakfast: four bowls and a loaf. */
+export function tableSet(): PixelCanvas {
+  const p = new PixelCanvas(40, 30);
+  p.rect(2, 4, 36, 16, WOOD[1]);
+  p.rect(2, 4, 36, 1, WOOD[0]);
+  for (let y = 8; y < 20; y += 4) p.rect(2, y, 36, 1, WOOD[2]);
+  p.rect(2, 20, 36, 3, WOOD[3]);
+  p.rect(4, 23, 3, 6, WOOD[2]); p.rect(33, 23, 3, 6, WOOD[2]);
+  for (const [x, y] of [[8, 9], [30, 9], [8, 15], [30, 15]] as const) {
+    p.ellipse(x, y, 3, 2, '#d9cdb0'); p.ellipse(x, y, 2, 1, '#a08560');
+  }
+  p.ellipse(19, 12, 6, 3, '#b07a44'); p.rect(15, 10, 8, 1, '#cf9a5c'); p.rect(17, 12, 1, 1, '#8a5a32'); p.rect(21, 12, 1, 1, '#8a5a32');
+  return p.outline(C.outline);
+}
+
+/** The children's bed, made, with a patched blanket. */
+export function bedMade(): PixelCanvas {
+  const p = new PixelCanvas(30, 38);
+  p.rect(3, 2, 24, 4, WOOD[1]); p.rect(3, 2, 24, 1, WOOD[0]);
+  p.rect(3, 6, 2, 28, WOOD[2]); p.rect(25, 6, 2, 28, WOOD[2]);
+  p.rect(5, 7, 20, 6, '#e6dcc6'); p.rect(5, 12, 20, 1, '#c2b69c');
+  p.rect(6, 8, 8, 4, '#efe6d2'); p.rect(16, 8, 8, 4, '#efe6d2');
+  for (let y = 13; y < 32; y++) for (let x = 5; x < 25; x++) {
+    const patch = (Math.floor(x / 5) + Math.floor((y - 13) / 5)) % 3;
+    p.set(x, y, patch === 0 ? '#8a6a5c' : patch === 1 ? '#7a8a7a' : '#9a8460');
+  }
+  p.rect(5, 31, 20, 1, '#4f3f36');
+  p.rect(3, 33, 24, 2, WOOD[2]);
+  return p.outline(C.outline);
+}
+
+/** A woven rug in front of the hearth. */
+export function rug(): PixelCanvas {
+  const p = new PixelCanvas(44, 20);
+  p.ellipse(22, 10, 20, 8, '#7c5a4a');
+  p.ellipse(22, 10, 16, 6, '#94705a');
+  p.ellipse(22, 10, 11, 4, '#7c5a4a');
+  p.ellipse(22, 10, 7, 2, '#a8856a');
+  return p;
+}
+
+/** A stool. */
+export function stool(): PixelCanvas {
+  const p = new PixelCanvas(12, 12);
+  p.ellipse(6, 4, 5, 2, WOOD[0]); p.rect(1, 4, 10, 2, WOOD[1]);
+  p.rect(2, 6, 2, 5, WOOD[2]); p.rect(8, 6, 2, 5, WOOD[2]);
+  return p.outline(C.outline);
+}
+
+/** A small blue stone with a shine: the one Jonas finds for Lily. */
+export function blueStone(): PixelCanvas {
+  const p = new PixelCanvas(9, 8);
+  p.ellipse(4, 4, 3, 2, '#5f8aa0'); p.rect(2, 3, 3, 1, '#8fb4c4'); p.set(3, 2, '#d8eaee'); p.rect(4, 5, 3, 1, '#3e5f78');
+  return p.outline(C.outline);
 }

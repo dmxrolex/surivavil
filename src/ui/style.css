@@ -258,14 +258,15 @@ html, body {
 .hud { z-index: 3; }
 .cine { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .cine-dim { position: absolute; inset: 0; background: rgba(8, 9, 11, 0.3); opacity: 0; transition: opacity 450ms ease; }
-.cine-bar { position: absolute; left: 0; right: 0; background: #0b0c0e; transition: transform 450ms ease; }
-.cine-bar.top { top: 0; height: 11%; transform: translateY(-100%); }
+.cine-bar { position: absolute; left: 0; right: 0; height: 0; overflow: hidden; background: #0b0c0e; transition: height 450ms ease; }
+.cine-bar.top { top: 0; }
 .cine-bar.bottom {
-  bottom: 0; height: 27%; transform: translateY(100%);
+  bottom: 0;
   display: flex; align-items: center; justify-content: center;
 }
 .cine.on .cine-dim { opacity: 1; }
-.cine.on .cine-bar { transform: translateY(0); }
+.cine.on .cine-bar.top { height: 11%; }
+.cine.on .cine-bar.bottom { height: 27%; }
 .cine-text {
   width: 68%; text-align: center;
   font-family: 'Pixelify Sans', 'Inter', monospace; font-size: 2.1cqw; line-height: 1.5; letter-spacing: 0.03em;

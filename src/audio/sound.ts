@@ -1,6 +1,6 @@
 /**
  * All game sound goes through here. Scenes ask for sounds by meaning
- * ("a step on wood", "Obren sighs"), never by file, so recordings can be
+ * ("a step on wood", "Ob sighs"), never by file, so recordings can be
  * swapped without touching the story.
  *
  * Recorded effects live in public/sfx (public-domain recordings, built by
@@ -9,7 +9,7 @@
  */
 import type { Speaker } from '../story/StoryBase';
 
-export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin';
+export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin' | 'hearth';
 export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'page' | 'pickup' | 'pot'
   | 'letter-open' | 'letter-close' | 'objective';
 export type Surface = 'dirt' | 'wood' | 'stone';
@@ -19,15 +19,18 @@ const FILES = [
   'step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4',
   'step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4', 'ladder-1', 'ladder-2', 'ladder-3', 'ladder-4',
   'pick-1', 'pick-2', 'pick-3', 'rumble', 'crack', 'hm-low', 'hm-think', 'hm-high', 'sigh', 'breath', 'gasp', 'laugh',
-  'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire',
+  'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire', 'theme',
 ] as const;
 type File = (typeof FILES)[number];
 
 /** Each person's voice: babble pitch, and how their recorded reactions are pitched. */
 const VOICES: Record<Speaker, { base: number; rate: number; hm: File }> = {
-  Torin: { base: 196, rate: 1.0, hm: 'hm-think' },
-  Obren: { base: 147, rate: 0.88, hm: 'hm-low' },
-  Leoric: { base: 233, rate: 1.06, hm: 'hm-high' },
+  Jonas: { base: 196, rate: 1.0, hm: 'hm-think' },
+  Ob: { base: 147, rate: 0.88, hm: 'hm-low' },
+  Lauren: { base: 247, rate: 1.12, hm: 'hm-high' },
+  Martha: { base: 262, rate: 1.14, hm: 'hm-high' },
+  Lily: { base: 330, rate: 1.32, hm: 'hm-high' },
+  Sam: { base: 370, rate: 1.42, hm: 'hm-high' },
 };
 
 let ctx: AudioContext | null = null;
@@ -68,6 +71,7 @@ export function loadSounds(): Promise<void> {
     const w = wanted;
     wanted = 'none';
     if (w !== 'none') { current = null; ambient(w); }
+    if (wantedMusic) { const m = wantedMusic; wantedMusic = null; music(m.vol, m.rate); }
   });
   return loading;
 }
@@ -106,6 +110,7 @@ const BEDS: Record<Exclude<Ambient, 'none'>, [File, number][]> = {
   tunnel: [['amb-cave', 0.7]],
   wind: [['amb-wind', 0.55], ['amb-fire', 0.25]],
   ruin: [['amb-wind', 0.3], ['amb-fire', 0.45]],
+  hearth: [['amb-fire', 0.18]],
 };
 
 /** Starts a looping background bed, fading out the last one. */
@@ -245,4 +250,40 @@ export function voice(who: Speaker, ch: string | undefined, i: number): void {
 export function setMuted(m: boolean): void {
   muted = m;
   if (m) { current?.stop(); current = null; }
+}
+
+// ---------------------------------------------------------------- music
+
+let song: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+let wantedMusic: { vol: number; rate: number } | null = null;
+
+/**
+ * The family theme. It plays on the last morning, stops when Jonas leaves,
+ * and comes back only at the very end, a little slower. `vol` 0 fades it out.
+ */
+export function music(vol: number, rate = 1, fade = 2.5): void {
+  const a = audio();
+  if (!a || !master) return;
+  const buf = buffers.get('theme');
+  const t = a.currentTime;
+  if (song) {
+    const old = song;
+    song = null;
+    old.g.gain.cancelScheduledValues(t);
+    old.g.gain.setValueAtTime(old.g.gain.value, t);
+    old.g.gain.linearRampToValueAtTime(0, t + fade);
+    old.src.stop(t + fade + 0.1);
+  }
+  if (vol <= 0) { wantedMusic = null; return; }
+  if (!buf) { wantedMusic = { vol, rate }; return; }
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.playbackRate.value = rate;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + fade);
+  src.connect(g).connect(master);
+  src.start();
+  song = { src, g };
 }

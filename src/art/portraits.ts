@@ -25,20 +25,28 @@ interface Spec {
   /** Beard ramp; defaults to the hair. */
   beardRamp?: Ramp;
   eyes: string;
-  hairStyle: 'short' | 'curly' | 'slick';
+  hairStyle: 'short' | 'curly' | 'slick' | 'part' | 'fringe';
+  /** Hair falls past the jaw to the shoulders. */
+  long?: boolean;
+  /** Hair pinned up in a bun on top. */
+  bun?: boolean;
+  /** A child: a shorter, rounder face. */
+  child?: boolean;
+  /** A ribbon tied in the hair at the side. */
+  ribbon?: Ramp;
   beard: 'none' | 'short' | 'full';
   browRows: number;
-  clothes: 'tunic' | 'vest' | 'apron';
-  /** Torin's scarf. */
+  clothes: 'tunic' | 'vest' | 'apron' | 'dress';
+  /** Jonas's scarf. */
   scarf?: Ramp;
-  /** Obren's open vest. */
+  /** Ob's open vest. */
   vest?: Ramp;
   cloth: Ramp;
   goggles?: boolean;
 }
 
-export const PORTRAITS: Record<'torin' | 'obren' | 'leoric', Spec> = {
-  torin: {
+export const PORTRAITS: Record<'jonas' | 'ob' | 'lauren' | 'martha' | 'lily' | 'sam', Spec> = {
+  jonas: {
     W: 20, chinW: 9, eyes: '#6f9bb5', hairStyle: 'short', beard: 'none', browRows: 2, clothes: 'tunic',
     skin: ['#f3cda6', '#dca47c', '#b5715a', '#7f4841'],
     hair: ['#93623f', '#62402b', '#422821', '#2a181a'],
@@ -46,7 +54,7 @@ export const PORTRAITS: Record<'torin' | 'obren' | 'leoric', Spec> = {
     cloth: ['#7fa8b2', '#567f8f', '#3c5d70', '#283f52'],
     scarf: ['#d8744f', '#ae473b', '#7d3034', '#511f29'],
   },
-  obren: {
+  ob: {
     W: 22, chinW: 12, eyes: '#9a7a46', hairStyle: 'curly', beard: 'full', browRows: 3, clothes: 'vest',
     skin: ['#e6b08a', '#c88c69', '#9e6650', '#6e4139'],
     hair: ['#e0915a', '#b5643a', '#86412a', '#56281e'],
@@ -54,12 +62,31 @@ export const PORTRAITS: Record<'torin' | 'obren' | 'leoric', Spec> = {
     cloth: ['#ece0c6', '#cdbb98', '#a08f70', '#6f604c'],
     vest: ['#8c9a5e', '#69774a', '#4c5838', '#323b28'],
   },
-  leoric: {
-    W: 18, chinW: 7, eyes: '#86ad7c', hairStyle: 'slick', beard: 'none', browRows: 2, clothes: 'apron',
+  lauren: {
+    W: 17, chinW: 6, eyes: '#86ad7c', hairStyle: 'part', beard: 'none', browRows: 1, clothes: 'apron',
     skin: ['#f6dcbf', '#e2b896', '#bb8b6e', '#8a5c4e'],
     hair: ['#5e5b6a', '#3d3b47', '#292833', '#1a1921'],
     cloth: ['#8ea283', '#6a7f63', '#4f604b', '#384436'],
     goggles: true,
+  },
+  martha: {
+    W: 18, chinW: 7, eyes: '#7d8f5e', hairStyle: 'part', bun: true, beard: 'none', browRows: 1, clothes: 'dress',
+    skin: ['#f4d2b0', '#deac86', '#b87b62', '#83514a'],
+    hair: ['#9a5537', '#743b27', '#52281e', '#341917'],
+    cloth: ['#a7757a', '#83545c', '#613c45', '#422831'],
+  },
+  lily: {
+    child: true, W: 18, chinW: 8, eyes: '#6f9bb5', hairStyle: 'fringe', long: true, beard: 'none', browRows: 1, clothes: 'dress',
+    skin: ['#f6d8b8', '#e2b08c', '#bd8266', '#87554b'],
+    hair: ['#c08a52', '#966339', '#6c4429', '#452a1c'],
+    cloth: ['#cdb173', '#a88c50', '#7f6639', '#564427'],
+    ribbon: ['#a8c07e', '#8fae68', '#6f9150', '#4f6b3a'],
+  },
+  sam: {
+    child: true, W: 19, chinW: 9, eyes: '#6f9bb5', hairStyle: 'short', beard: 'none', browRows: 1, clothes: 'dress',
+    skin: ['#f3cda6', '#dca47c', '#b5715a', '#7f4841'],
+    hair: ['#93623f', '#62402b', '#422821', '#2a181a'],
+    cloth: ['#b9806a', '#955b49', '#6c3f35', '#472824'],
   },
 };
 
@@ -67,9 +94,9 @@ const CX = 50;
 const SKULL_TOP = 10;
 const BROW_Y = 37;
 const EYE_Y = 43;
-const NOSE_Y = 53;
-const MOUTH_Y = 61;
-const CHIN_Y = 72;
+const NOSE_AT = 53;
+const MOUTH_AT = 61;
+const CHIN = 72;
 const SCLERA = '#ece3d3';
 const CREAM = '#f7f0e2';
 const LASH = '#251a18';
@@ -130,6 +157,10 @@ const MOUTH = ['.nmmmmmmmn.', '..lllllll..', '....sss....'];
 const MOUTH_TALK = ['.nmmmmmmmn.', '..MTTTTTM..', '...MMMMM...', '...lllll...'];
 
 export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
+  // Children have a shorter, rounder face: the chin and mouth sit higher.
+  const CHIN_Y = spec.child ? 66 : CHIN;
+  const MOUTH_Y = spec.child ? 58 : MOUTH_AT;
+  const NOSE_Y = spec.child ? 52 : NOSE_AT;
   const p = new PixelCanvas(PORTRAIT, PORTRAIT);
   const { W, chinW, skin, hair } = spec;
   const beard = spec.beardRamp ?? hair;
@@ -139,7 +170,7 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     if (y < 30) return Math.round(W * Math.sqrt(Math.max(0, 1 - ((30 - y) / 20) ** 2)));
     if (y <= 50) return W;
     const t = (y - 50) / (CHIN_Y - 50);
-    let w = W - (W - chinW) * Math.pow(t, 1.3);
+    let w = W - (W - chinW) * Math.pow(t, spec.child ? 2.2 : 1.3);
     if (y >= CHIN_Y - 1) w -= 2;
     return Math.round(w);
   };
@@ -166,7 +197,7 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
   }
 
   // ---- Neck: in the jaw's shadow at the top.
-  const neckW = spec.W > 21 ? 11 : 9;
+  const neckW = spec.child ? 7 : spec.W > 21 ? 11 : 9;
   for (let y = CHIN_Y - 6; y < 90; y++)
     for (let x = CX - neckW; x <= CX + neckW; x++) {
       const f = (x - CX) / neckW;
@@ -182,6 +213,14 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
       for (let x = CX - v; x <= CX + v; x++) p.set(x, y, x > CX + 2 ? skin[2] : skin[1]);
       p.set(CX - v - 1, y, cShade); p.set(CX - v - 2, y, cHi);
       p.set(CX + v + 1, y, cDeep);
+    }
+  }
+  if (spec.clothes === 'dress') {
+    // A plain round neckline.
+    for (let y = 80; y < 86; y++) {
+      const v = Math.round(Math.sqrt(Math.max(0, 36 - (y - 80) ** 2)) * 1.6);
+      for (let x = CX - v; x <= CX + v; x++) p.set(x, y, x > CX + 2 ? skin[2] : skin[1]);
+      p.set(CX - v - 1, y, cHi); p.set(CX + v + 1, y, cDeep);
     }
   }
   if (spec.clothes === 'tunic') {
@@ -274,13 +313,18 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
 
   // ---- Hair.
   const curly = spec.hairStyle === 'curly';
-  const slick = spec.hairStyle === 'slick';
+  const slick = spec.hairStyle === 'slick' || spec.hairStyle === 'part';
+  const part = spec.hairStyle === 'part';
+  const fringe = spec.hairStyle === 'fringe';
   const hairTop = curly ? 4 : 6;
   const hairCY = curly ? 27 : 28;
   const hairRX = W + (curly ? 5 : slick ? 2 : 4);
   const hairRY = hairCY - hairTop;
   const hairline = (x: number): number => {
     const dx = x - CX;
+    // Parted in the middle: the hair sweeps down and out from the part.
+    if (part) return 25 + Math.round(Math.max(0, 7 - Math.abs(dx) * 0.9) * -0.6) + (Math.abs(dx) > W - 6 ? 6 : 0);
+    if (fringe) return 32 + (Math.abs(dx) > W - 5 ? 6 : 0) - ((x % 4 === 0) ? 1 : 0);
     if (slick) return 26 - (Math.abs(dx) < 3 ? -2 : 0) - (Math.abs(dx) > W - 4 ? 2 : 0);
     if (curly) return 27 + Math.round(3 * Math.abs(Math.sin(x / 3.1)));
     // Short, swept to the left: pointed locks, longer on the left side.
@@ -294,7 +338,7 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     const e = (dx * dx) / (rx * rx) + ((y - hairCY) ** 2) / (hairRY * hairRY);
     if (y <= hairCY && e > 1) return false;
     if (y > hairCY && Math.abs(dx) > rx) return false;
-    const sideDepth = slick ? 40 : curly ? 42 : 45;
+    const sideDepth = spec.long ? 84 : part ? 50 : slick ? 40 : curly ? 42 : 45;
     if (y > hairCY && y > sideDepth) return false;
     if (Math.abs(dx) <= W - (slick ? 3 : 4)) return y < hairline(x);
     return y < sideDepth;
@@ -320,8 +364,8 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
   };
 
   /** Strand clumps fanning out from the crown: lit edge on one side, dark parting on the other. */
-  const crownX = slick ? CX + 2 : CX + 9;
-  const crownY = slick ? -10 : 10;
+  const crownX = part ? CX : slick ? CX + 2 : CX + 9;
+  const crownY = part ? 4 : slick ? -10 : 10;
   const clumpW = slick ? 0.11 : 0.19;
   const strandTone = (x: number, y: number, t: number): number => {
     const a = Math.atan2(y - crownY, x - crownX);
@@ -333,7 +377,16 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
     return t;
   };
 
-  for (let y = 0; y < 60; y++)
+  if (spec.bun) {
+    // The bun sits on the crown, behind the hair line.
+    for (let y = -2; y <= 14; y++) for (let x = CX - 10; x <= CX + 10; x++) {
+      const d = ((x - CX) / 10) ** 2 + ((y - 6) / 8) ** 2;
+      if (d > 1 || y < 0) continue;
+      const lit = lightOf((x - CX) / 11, (y - 6) / 9, Math.sqrt(Math.max(0.02, 1 - d)));
+      p.set(x, y, hair[lit > 0.75 ? 0 : lit > 0.4 ? 1 : lit > 0.1 ? 2 : 3]);
+    }
+  }
+  for (let y = 0; y < (spec.long ? 86 : 60); y++)
     for (let x = 0; x < PORTRAIT; x++) {
       if (!inHair(x, y)) continue;
       const nx = (x - CX) / (hairRX + 2);
@@ -341,7 +394,7 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
       const nz = Math.sqrt(Math.max(0.02, 1 - nx * nx - ny * ny));
       let d = lightOf(nx, ny, nz);
       // Hair hanging past the face is further from the light.
-      if (y > 34) d -= 0.25;
+      if (y > 34) d -= spec.long ? 0.08 + (y - 34) * 0.004 : 0.25;
       let t = d > 0.82 ? 0 : d > 0.5 ? 1 : d > 0.15 ? 2 : 3;
       t = curly ? curlTone(x, y, t, 7) : strandTone(x, y, t);
       // Slicked hair: a clean shine band across the crown.
@@ -355,6 +408,13 @@ export function drawPortrait(spec: Spec, frame: 0 | 1 | 2): PixelCanvas {
       if (!inHair(x, hy + k) && faceHalf(hy + k) >= Math.abs(x - CX)) p.set(x, hy + k, skin[k === 0 ? 3 : 2]);
   }
 
+  if (spec.ribbon) {
+    // A small bow on her right side, where the braid starts.
+    const [rHi, rBase, rShade, rDeep] = spec.ribbon;
+    const bx = CX + W + 1, by = 52;
+    const bow = ['.hh...hh.', 'hbbs.hbbs', 'hbbbkbbbs', '.sbs.sbs.', '..d...d..'];
+    stamp(p, bx - 4, by - 2, bow, { h: rHi, b: rBase, s: rShade, d: rDeep, k: rDeep });
+  }
   if (spec.goggles) {
     for (let y = 22; y <= 25; y++) for (let x = CX - W - 2; x <= CX + W + 2; x++) {
       if (!p.has(x, y)) continue;
