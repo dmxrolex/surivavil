@@ -736,32 +736,26 @@ export abstract class StoryBase extends Phaser.Scene {
       this.talking = true;
       let typer: Phaser.Time.TimerEvent;
       let done: () => void;
-      if (who) {
-        // Lay out the whole line, then reveal it, so words never jump to the next line mid-word.
-        let shown = 0;
-        const draw = () => { textEl.innerHTML = `${esc(line.text.slice(0, shown))}<span class="ghost">${esc(line.text.slice(shown))}</span>`; };
+      // Typewriter for everyone. The whole line is laid out first (the rest is
+      // hidden, not missing) so words never jump to the next line mid-word.
+      // The narrator types a little slower and rests on punctuation.
+      let shown = 0;
+      const text = line.text;
+      const draw = () => { textEl.innerHTML = `${esc(text.slice(0, shown))}<span class="ghost">${esc(text.slice(shown))}</span>`; };
+      draw();
+      done = () => { this.talking = false; shown = text.length; draw(); setNext(true); if (who && this.speaking) this.setFace(0); };
+      const step = who ? 24 : 32;
+      const tick = () => {
+        if (!this.talking) return;
+        shown++;
         draw();
-        done = () => { this.talking = false; shown = line.text.length; draw(); setNext(true); if (this.speaking) this.setFace(0); };
-        typer = this.time.addEvent({
-          delay: 24, repeat: line.text.length - 1,
-          callback: () => { shown++; draw(); voice(who, line.text[shown - 1], shown); if (shown >= line.text.length) done(); },
-        });
-      } else {
-        const words = line.text.split(' ');
-        textEl.innerHTML = words.map((w) => `<span class="w">${esc(w)}</span>`).join(' ');
-        const spans = [...textEl.querySelectorAll<HTMLElement>('.w')];
-        let i = 0;
-        done = () => { this.talking = false; spans.forEach((s) => s.classList.add('in')); setNext(true); };
-        // Each word waits about as long as it takes to read the one before.
-        const next = () => {
-          if (!this.talking) return;
-          spans[i]?.classList.add('in');
-          i++;
-          if (i >= spans.length) { done(); return; }
-          typer = this.time.delayedCall(70 + words[i - 1].length * 26, next);
-        };
-        typer = this.time.delayedCall(120, next);
-      }
+        const ch = text[shown - 1];
+        if (who) voice(who, ch, shown);
+        if (shown >= text.length) { done(); return; }
+        const rest = who ? 0 : ch === ',' || ch === ';' ? 140 : '.!?…—'.includes(ch) && text[shown] === ' ' ? 260 : 0;
+        typer = this.time.delayedCall(step + rest, tick);
+      };
+      typer = this.time.delayedCall(who ? step : 160, tick);
       const finish = () => { this.advance = undefined; if (who) sfx('ui-next'); resolve(); };
       this.advance = () => {
         if (this.talking) { typer.remove(); done(); } else finish();

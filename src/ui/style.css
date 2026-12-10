@@ -406,13 +406,8 @@ button { font: inherit; color: inherit; }
   font-family: 'Lora', Georgia, serif; font-style: italic; font-weight: 500;
   font-size: 1.95cqw; line-height: 1.55; letter-spacing: 0.01em;
   color: #eadcbc;
-  text-shadow: 0 0 1.2cqw rgba(233, 196, 111, 0.12);
+  text-shadow: 0 var(--px) 0 rgba(0, 0, 0, 0.8);
 }
-.cine-text .w {
-  display: inline-block; opacity: 0; transform: translateY(0.35em); filter: blur(0.25em);
-  transition: opacity 520ms ease, transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 520ms ease;
-}
-.cine-text .w.in { opacity: 1; transform: none; filter: none; }
 .cine-next { right: 4%; bottom: 16%; }
 
 /* ---- Captions (time cards between scenes) ---------------------------- */
