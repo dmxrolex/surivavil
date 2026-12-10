@@ -8,7 +8,9 @@ import { CHAPTERS, chapterById, chapterShare, chapterState, currentChapter, done
 export type Speaker = 'Jonas' | 'Ob' | 'Lauren' | 'Martha' | 'Lily' | 'Sam' | 'Gorr' | 'Yara' | 'Edwin';
 /** One line of dialogue. No speaker means the narrator. `react` plays a wordless sound
  *  (a sigh, a laugh...) as the line starts: the speaker's, or Jonas's for narration. */
-export interface Line { who?: Speaker; text: string; auto?: number; react?: Reaction }
+/** How the narrator reads a line (used when voicing it, see tools/build_vo.py). */
+export type Mood = 'calm' | 'light' | 'wonder' | 'ominous' | 'grave' | 'tender';
+export interface Line { who?: Speaker; text: string; mood?: Mood; auto?: number; react?: Reaction }
 
 /** Someone in the world who can walk and turn. */
 export interface Actor {
@@ -726,7 +728,8 @@ export abstract class StoryBase extends Phaser.Scene {
   /** The narrator's recording for a line, if it is ready within a moment; otherwise null (read in silence). */
   private async recording(line: Line): Promise<AudioBuffer | null> {
     if (line.who || !narratorVoice()) return null;
-    return Promise.race([loadNarration(line.text), this.wait(450).then(() => null)]);
+    // Better a short beat of silence before the line than the line without its voice.
+    return Promise.race([loadNarration(line.text), this.wait(2500).then(() => null)]);
   }
 
   /** Shows a line straight away (say() without the wait for the recording). */
@@ -774,7 +777,9 @@ export abstract class StoryBase extends Phaser.Scene {
       this.advance = () => {
         if (this.talking) { typer.remove(); done(); } else finish();
       };
-      if (line.auto) this.time.delayedCall(line.auto, () => { if (this.advance) finish(); });
+      // A line that moves on by itself still lets the narrator finish speaking.
+      const auto = line.auto && rec ? Math.max(line.auto, rec.duration * 1000 + 300) : line.auto;
+      if (auto) this.time.delayedCall(auto, () => { if (this.advance) finish(); });
     });
   }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { StoryBase } from '../story/StoryBase';
+import { StoryBase, ZOOM } from '../story/StoryBase';
 import { ambient, sfx } from '../audio/sound';
 
 /**
@@ -148,7 +148,7 @@ export class StoryScene extends StoryBase {
         sfx('pickup');
         f.stone = true;
         await this.lines([
-          { text: 'A small stone, blue as Lily’s eyes.' },
+          { text: 'A small stone, blue as Lily’s eyes.', mood: 'tender' },
           { who: 'Jonas', text: 'There you are.' },
         ], { pan: false });
         this.setObjective('See what Ob found', goal);
@@ -167,7 +167,7 @@ export class StoryScene extends StoryBase {
     await this.lines([
       { who: 'Jonas', text: 'All right. What am I looking at?', react: 'sigh' },
       { who: 'Ob', text: 'Put your hand on it.' },
-      { text: 'The rock was warm. It hummed, low and steady, like a held note.' },
+      { text: 'The rock was warm. It hummed, low and steady, like a held note.', mood: 'wonder' },
       { who: 'Lauren', text: 'That’s not natural. Gorr’s men were up on the ridge all month. Testing something.', react: 'hm' },
       { who: 'Ob', text: 'Doctor Gorr? The one who says he can fix the sky?' },
       { who: 'Lauren', text: 'He says a lot of things.' },
@@ -197,7 +197,7 @@ export class StoryScene extends StoryBase {
     sfx('rumble');
     // Pull back to show the whole mine shaking.
     cam.pan(320, 180, 900, 'Sine.easeInOut', true);
-    cam.zoomTo(1, 900, 'Sine.easeInOut', true);
+    cam.zoomTo(ZOOM / 2, 900, 'Sine.easeInOut', true);
     cam.shake(2800, 0.004);
     const debris = this.time.addEvent({ delay: 70, repeat: 70, callback: () => this.dropRock() });
 

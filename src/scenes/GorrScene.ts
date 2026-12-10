@@ -65,21 +65,21 @@ export class GorrScene extends StoryBase {
       await this.wait(1400);
     };
     await this.lines([
-      { text: 'This is Titan.' },
-      { text: 'Long ago it was green from one sea to the other. It fed eleven billion people, and there was room for every one of them.' },
+      { text: 'This is Titan.', mood: 'wonder' },
+      { text: 'Long ago it was green from one sea to the other. It fed eleven billion people, and there was room for every one of them.', mood: 'wonder' },
     ]);
     await show(1);
     await this.lines([
-      { text: 'Then the dust came. Not down from the sky, but up out of the ground.' },
-      { text: 'First one field went grey. Then a valley. Then a town. The rivers grew thin, and the children began to cough.' },
-      { text: 'People called it the weather. They said it would pass.' },
+      { text: 'Then the dust came. Not down from the sky, but up out of the ground.', mood: 'ominous' },
+      { text: 'First one field went grey. Then a valley. Then a town. The rivers grew thin, and the children began to cough.', mood: 'ominous' },
+      { text: 'People called it the weather. They said it would pass.', mood: 'calm' },
     ]);
     await show(2);
     await this.lines([
-      { text: 'It did not pass. Six years ago the last stars went out behind the dust.' },
-      { text: 'One man said it was not the weather. He said the ground itself was dying, and that it could still be healed.' },
-      { text: 'People called him mad. He had been working on it for thirty years.' },
-      { text: 'His name was Doctor Gorr.' },
+      { text: 'It did not pass. Six years ago the last stars went out behind the dust.', mood: 'grave' },
+      { text: 'One man said it was not the weather. He said the ground itself was dying, and that it could still be healed.', mood: 'calm' },
+      { text: 'People called him mad. He had been working on it for thirty years.', mood: 'calm' },
+      { text: 'His name was Doctor Gorr.', mood: 'grave' },
     ]);
     this.hideBox();
     // Down to the one lit window.
@@ -380,8 +380,8 @@ export class GorrScene extends StoryBase {
     await this.fadeOut(1400);
     ambient('wind');
     await this.lines([
-      { text: 'That night Yara coughed until morning. Gorr sat with her, held her hand, and counted every breath.' },
-      { text: 'When the grey light came, the medicine bottle was empty.' },
+      { text: 'That night Yara coughed until morning. Gorr sat with her, held her hand, and counted every breath.', mood: 'tender' },
+      { text: 'When the grey light came, the medicine bottle was empty.', mood: 'grave' },
     ]);
     this.hideBox();
 
@@ -399,7 +399,7 @@ export class GorrScene extends StoryBase {
     const choice = await this.choose({ who: 'Gorr', text: 'If I wait, she may never see the spring.' }, ['Set Edwin’s stone in the Engine', 'Wait for your own stone']);
     if (choice === 1) {
       react('Yara', 'cough');
-      await this.say({ text: 'From the cot came a small, dry cough.' });
+      await this.say({ text: 'From the cot came a small, dry cough.', mood: 'grave' });
       react('Yara', 'breath');
       await this.wait(900);
       await this.say({ who: 'Gorr', text: '...No. No more waiting.' });

@@ -82,6 +82,7 @@ export function loadSounds(): Promise<void> {
     wanted = 'none';
     if (w !== 'none') { current = null; ambient(w); }
     if (wantedMusic) { const m = wantedMusic; wantedMusic = null; music(m.vol, m.rate); }
+    void preloadNarration();
   });
   return loading;
 }
@@ -356,7 +357,7 @@ export function music(vol: number, rate = 1, fade = 2.5): void {
  * file is simply read in silence.
  */
 let narratorOn = localStorage.getItem('titan-narrator') !== 'off';
-const narration = new Map<string, Promise<AudioBuffer | null>>();
+const narration = new Map<string, Promise<AudioBuffer | null>>(); // by line id
 
 /** FNV-1a over UTF-16 code units; must match line_id() in tools/build_vo.py. */
 function voiceId(text: string): string {
@@ -372,19 +373,31 @@ export function setNarratorVoice(on: boolean): void {
   localStorage.setItem('titan-narrator', on ? 'on' : 'off');
 }
 
-/** Fetches and decodes a narrator line ahead of time. Resolves null if there is none. */
-export function loadNarration(text: string): Promise<AudioBuffer | null> {
-  let p = narration.get(text);
+function loadVoiceFile(id: string): Promise<AudioBuffer | null> {
+  let p = narration.get(id);
   if (!p) {
     const a = audio();
     if (!a) return Promise.resolve(null);
-    p = fetch(`vo/${voiceId(text)}.mp3`)
+    p = fetch(`vo/${id}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
       .then((d) => a.decodeAudioData(d))
-      .catch(() => null);
-    narration.set(text, p);
+      .catch(() => { narration.delete(id); return null; }); // a failed fetch may be retried later
+    narration.set(id, p);
   }
   return p;
+}
+
+/** Fetches and decodes a narrator line ahead of time. Resolves null if there is none. */
+export function loadNarration(text: string): Promise<AudioBuffer | null> {
+  return loadVoiceFile(voiceId(text));
+}
+
+/** Loads every narrator recording in the background (about 2 MB), a few at a time. */
+async function preloadNarration(): Promise<void> {
+  try {
+    const ids = Object.keys(await (await fetch('vo/index.json')).json() as Record<string, string>);
+    for (let i = 0; i < ids.length; i += 4) await Promise.all(ids.slice(i, i + 4).map(loadVoiceFile));
+  } catch { /* no recordings: the narrator reads in silence */ }
 }
 
 /** Plays a loaded narrator line. Returns a stop that fades it out quickly. */
