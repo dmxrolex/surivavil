@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { Planet } from '../art/planet';
 import { LANDS } from '../data/lands';
 import { clearUI, el, mount, unmount } from '../ui/ui';
+import { loadSave } from '../game/save';
 
 const CENTER = { x: 320, y: 218 };
 const SIDE = { x: 208, y: 186 };
@@ -84,7 +85,7 @@ export class TitleScene extends Phaser.Scene {
       if (code === 'Escape') this.endLands();
       else this.nextLand();
     } else if (this.phase === 'ready') {
-      this.begin();
+      this.begin(code === 'KeyC' && !!loadSave());
     }
   }
 
@@ -149,14 +150,16 @@ export class TitleScene extends Phaser.Scene {
 
   private showReady(): void {
     this.phase = 'ready';
-    this.prompt = mount(el('div', 'prompt pulse', 'Press <span class="key">any key</span> to begin the story'));
+    const save = loadSave();
+    const more = save ? `<br><span style="font-size:.85em;color:var(--muted)">or <span class="key">C</span> to continue in Green Hollow, day ${save.day}</span>` : '';
+    this.prompt = mount(el('div', 'prompt pulse', `Press <span class="key">any key</span> to begin the story${more}`));
   }
 
-  private begin(): void {
+  private begin(cont = false): void {
     this.phase = 'leaving';
     unmount(this.prompt);
     unmount(this.subtitle);
     this.cameras.main.fadeOut(900, 11, 12, 14);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Field', { map: 'morning' }));
+    this.cameras.main.once('camerafadeoutcomplete', () => (cont ? this.scene.start('Homestead') : this.scene.start('Field', { map: 'morning' })));
   }
 }

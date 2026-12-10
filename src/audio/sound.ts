@@ -9,9 +9,10 @@
  */
 import type { Speaker } from '../story/StoryBase';
 
-export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin' | 'hearth';
+export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin' | 'hearth' | 'meadow' | 'night';
 export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'page' | 'pickup' | 'pot'
-  | 'letter-open' | 'letter-close' | 'objective';
+  | 'letter-open' | 'letter-close' | 'objective'
+  | 'chop' | 'fell' | 'dig' | 'water' | 'break' | 'harvest' | 'swing' | 'bump';
 export type Surface = 'dirt' | 'wood' | 'stone';
 export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath';
 
@@ -20,6 +21,7 @@ const FILES = [
   'step-stone-1', 'step-stone-2', 'step-stone-3', 'step-stone-4', 'ladder-1', 'ladder-2', 'ladder-3', 'ladder-4',
   'pick-1', 'pick-2', 'pick-3', 'rumble', 'crack', 'hm-low', 'hm-think', 'hm-high', 'sigh', 'breath', 'gasp', 'laugh',
   'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire', 'theme',
+  'chop', 'dig-1', 'dig-2', 'dig-3', 'water', 'amb-meadow', 'amb-night',
 ] as const;
 type File = (typeof FILES)[number];
 
@@ -111,6 +113,8 @@ const BEDS: Record<Exclude<Ambient, 'none'>, [File, number][]> = {
   wind: [['amb-wind', 0.55], ['amb-fire', 0.25]],
   ruin: [['amb-wind', 0.3], ['amb-fire', 0.45]],
   hearth: [['amb-fire', 0.18]],
+  meadow: [['amb-meadow', 0.5], ['amb-wind', 0.08]],
+  night: [['amb-night', 0.45]],
 };
 
 /** Starts a looping background bed, fading out the last one. */
@@ -165,6 +169,14 @@ export function sfx(name: Sfx): void {
     case 'letter-open': play('letter-open', { vol: 0.8 }); break;
     case 'letter-close': play('letter-close', { vol: 0.7 }); play('paper-handle', { vol: 0.25, delay: 0.25 }); break;
     case 'objective': chime(); break;
+    case 'chop': play('chop', { vol: 0.7, rate: vary(0.08) }); break;
+    case 'fell': play('crack', { vol: 0.5, rate: 1.3 }); play('thud', { vol: 1, rate: 0.6, delay: 0.5 }); break;
+    case 'dig': play(pick(['dig-1', 'dig-2', 'dig-3'] as const), { vol: 0.7, rate: vary(0.06) }); break;
+    case 'water': play('water', { vol: 1, rate: vary(0.05) }); break;
+    case 'break': play(pick(['pick-1', 'pick-2', 'pick-3'] as const), { vol: 0.6, rate: 0.8 }); play('crack', { vol: 0.35, rate: 1.6 }); break;
+    case 'harvest': play(pick(['dig-1', 'dig-2'] as const), { vol: 0.4, rate: 1.3 }); play('pickup', { vol: 0.6, delay: 0.08 }); break;
+    case 'swing': play('paper-2', { vol: 0.14, rate: 1.9 }); break;
+    case 'bump': play('thud', { vol: 0.35, rate: 1.4 }); break;
   }
 }
 

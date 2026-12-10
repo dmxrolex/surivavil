@@ -162,14 +162,42 @@ export abstract class StoryBase extends Phaser.Scene {
     const ok = () => {
       if (this.menuOpen) return;
       if (this.modal) { this.modal('ok'); return; }
-      if (this.control) { this.interact(); return; }
+      if (this.control) { if (this.near) void this.interact(); else this.act(); return; }
       this.advance?.();
     };
-    kb.on('keydown-SPACE', ok);
+    // Space and a click use the tool in hand where a scene has tools; E always talks and inspects.
+    const act = () => {
+      if (this.menuOpen) return;
+      if (!this.modal && this.control && !this.near && this.act()) return;
+      ok();
+    };
+    kb.on('keydown-SPACE', act);
     kb.on('keydown-ENTER', ok);
     kb.on('keydown-E', ok);
-    this.input.on('pointerdown', () => { if (!this.modal && !this.control) ok(); });
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.modal || this.menuOpen) return;
+      if (this.control) { if (p.leftButtonDown()) this.act(); return; }
+      ok();
+    });
   }
+
+  /** Uses the tool in hand (scenes with tools override this). True if something happened. */
+  protected act(): boolean { return false; }
+
+  /** What the bottom hint says when nothing is in reach (scenes with tools override this). */
+  protected idleHint(): string { return ''; }
+
+  /** Shown under Story Mode in the pause menu. */
+  protected chapterNote = 'Prologue · The Last Three Days';
+
+  /** Asks the hint to redraw (when the tool in hand changes). */
+  protected refreshIdleHint(): void { this.hintKey = ''; this.refreshHint(); }
+
+  /** Whether the pause menu or a modal (choice, note) has the keys. */
+  protected get paused(): boolean { return this.menuOpen || !!this.modal; }
+
+  /** The actor the player is controlling, if any. */
+  protected get you(): Actor | undefined { return this.player; }
 
   update(_t: number, dt: number): void {
     if (this.control && !this.menuOpen && this.player) this.walk(dt);
@@ -353,13 +381,14 @@ export abstract class StoryBase extends Phaser.Scene {
   private refreshHint(): void {
     if (!this.hint) return;
     const s = this.near;
-    const key = s ? `${s.verb}|${s.label}` : this.moved ? 'none' : 'walk';
+    const idle = this.moved ? this.idleHint() : '';
+    const key = s ? `${s.verb}|${s.label}` : idle ? `idle|${idle}` : this.moved ? 'none' : 'walk';
     if (key === this.hintKey) return;
     this.hintKey = key;
     this.hint.classList.toggle('gone', key === 'none');
     this.hint.innerHTML = s
       ? `<span class="key">E</span> ${s.verb} <b>${s.label}</b>`
-      : key === 'walk' ? KEYS_WALK : '';
+      : idle || (key === 'walk' ? KEYS_WALK : '');
   }
 
   private walk(dt: number): void {
@@ -802,7 +831,7 @@ export abstract class StoryBase extends Phaser.Scene {
       'Titan begins with the story. The other modes open as we build them.',
       [
         [
-          { label: 'Story Mode', note: 'Prologue · The Last Three Days', icon: ICON.book, tint: '#56703f', active: true, onSelect: () => this.closeMenu?.() },
+          { label: 'Story Mode', note: this.chapterNote, icon: ICON.book, tint: '#56703f', active: true, onSelect: () => this.closeMenu?.() },
           { label: 'Co-op Expeditions', note: 'Play with up to 3 friends · Phase 10', icon: ICON.people, tint: '#3e4a56', locked: true },
           { label: 'Haven', note: 'The social town · Phase 10', icon: ICON.home, tint: '#4f4636', locked: true },
           { label: 'Border War', note: 'Clans fight for territory · Phase 11', icon: ICON.flag, tint: '#5a3a36', locked: true },

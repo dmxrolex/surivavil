@@ -36,6 +36,7 @@ const t = (c: number, r: number): [number, number] => [c * TILE + TILE / 2, r * 
 const LEGEND: Record<string, Kind> = {
   '#': 'rock', 'S': 'ruin', 'B': 'bank', ' ': 'void', 'R': 'rubble', 'H': 'shaft',
   '.': 'dirt', 'a': 'ash', ',': 'grass', '=': 'path', 'c': 'cobble', 'P': 'plank', 's': 'stone',
+  'm': 'meadow', 'h': 'hill',
 };
 
 /** A small helper for drawing maps out of rectangles instead of typing every row. */
@@ -265,5 +266,62 @@ function morning(): StoryMap {
 }
 export const MORNING = morning();
 
-export const MAPS: Record<string, StoryMap> = { morning: MORNING, tunnel: TUNNEL, village: VILLAGE, home: HOME };
+// ------------------------------------------------------------------ Green Hollow
+
+/** The homestead: a stone cabin, a field to work, a well, and woods and rocks that grow back. */
+export interface HollowMap extends StoryMap {
+  /** Bottom-centre of each tree trunk. */
+  trees: [number, number][];
+  /** Bottom-centre of each rock, and its variant (1 has ore). */
+  rocks: [number, number, number][];
+  /** The tiles that can be worked with the hoe: [col, row, w, h]. */
+  field: [number, number, number, number];
+}
+
+function hollow(): HollowMap {
+  const g = new Grid(44, 30, 'm');
+  // A green hillside closes the hollow to the north.
+  g.rect(0, 0, 44, 2, 'h').rect(0, 2, 4, 1, 'h').rect(31, 2, 9, 1, 'h').rect(42, 2, 2, 2, 'h');
+  g.scatter(9, 70, 'm', '.', [0, 3, 44, 27]);
+  g.house(5, 3, 12, 9, 'P', [[6, 8]]);
+  g.road(11, 12, 11, 15, '=');
+  g.road(11, 15, 21, 15, '=');
+  g.road(21, 15, 22, 29, '=');
+  g.rect(20, 4, 12, 9, '.');
+  return {
+    id: 'hollow',
+    rows: g.toRows(),
+    legend: LEGEND,
+    under: 'meadow',
+    seed: 1207,
+    burnt: false,
+    air: 'none',
+    field: [20, 4, 12, 9],
+    objects: [
+      { tex: 'rug', x: 184, y: 146, flat: true },
+      { tex: 'hearth-lit', x: 128, y: 108, block: [36, 10], anim: 'hearth-fire' },
+      { tex: 'table', x: 132, y: 166, block: [30, 8] },
+      { tex: 'stool', x: 104, y: 164, block: [10, 4] },
+      { tex: 'bed-made', x: 236, y: 118, block: [26, 14] },
+      { tex: 'crate', x: 240, y: 172, block: [18, 8] },
+      { tex: 'well', x: 280, y: 226, block: [26, 10] },
+    ],
+    trees: [
+      [24, 74], [62, 112], [20, 176], [46, 236], [18, 296], [64, 338], [26, 398], [56, 456],
+      [120, 410], [176, 458], [236, 430], [110, 474], [292, 474],
+      [562, 92], [606, 136], [654, 102], [692, 168], [586, 232], [646, 254], [690, 318], [630, 470], [684, 430],
+    ],
+    rocks: [
+      [432, 322, 0], [472, 352, 1], [522, 312, 0], [452, 404, 0], [542, 384, 1], [504, 444, 0],
+      [170, 264, 0], [236, 300, 1], [596, 404, 0], [140, 318, 0],
+    ],
+    marks: {
+      wake: [196, 142], bed: [236, 122], door: [184, 184], out: [184, 210],
+      well: [280, 236], field: [416, 136], ob: [132, 236], lauren: [336, 208], south: [352, 470],
+    },
+  };
+}
+export const HOLLOW = hollow();
+
+export const MAPS: Record<string, StoryMap> = { morning: MORNING, tunnel: TUNNEL, village: VILLAGE, home: HOME, hollow: HOLLOW };
 export { t as tileCentre };

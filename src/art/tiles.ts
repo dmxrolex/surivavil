@@ -15,8 +15,8 @@ export const TILE = 16;
 
 type Ramp4 = readonly [string, string, string, string];
 
-export type Floor = 'dirt' | 'ash' | 'grass' | 'path' | 'cobble' | 'plank' | 'stone';
-export type Wall = 'rock' | 'ruin' | 'bank';
+export type Floor = 'dirt' | 'ash' | 'grass' | 'path' | 'cobble' | 'plank' | 'stone' | 'meadow';
+export type Wall = 'rock' | 'ruin' | 'bank' | 'hill';
 export type Kind = Floor | Wall | 'void' | 'rubble' | 'shaft';
 
 export interface Light { x: number; y: number; r: number }
@@ -51,11 +51,15 @@ const FLOORS: Record<Floor, Ramp4> = {
   cobble: ['#837c72', '#6e6860', '#5a554e', '#45413c'],
   plank: ['#7a6048', '#664f3b', '#523f2f', '#3c2e23'],
   stone: ['#6e6962', '#5c5852', '#4b4843', '#3a3734'],
+  // Green Hollow: the one place still green. Muted, not bright.
+  meadow: ['#7d9358', '#68804b', '#55693f', '#425233'],
 };
 const WALLS: Record<Wall, { face: Ramp4; top: Ramp4; height: 1 | 2 }> = {
   rock: { face: ['#5f5a54', '#4c4844', '#3b3835', '#2b2927'], top: ['#2a2826', '#222120', '#1b1a19', '#141313'], height: 2 },
   ruin: { face: ['#8a8378', '#746e64', '#5d5850', '#46423c'], top: ['#9a9284', '#857e72', '#6d675d', '#4d4943'], height: 1 },
   bank: { face: ['#6e5c48', '#5c4c3b', '#4a3d30', '#382e25'], top: ['#6a6650', '#58553f', '#474431', '#36342a'], height: 2 },
+  // The same earth bank where the grass is still alive.
+  hill: { face: ['#6e5c48', '#5c4c3b', '#4a3d30', '#382e25'], top: ['#6f8650', '#5a6f42', '#475937', '#36442b'], height: 2 },
 };
 const RUBBLE: Ramp4 = ['#7a736a', '#615b54', '#4a4540', '#34312d'];
 const VOID = '#0b0c0e';
@@ -64,7 +68,7 @@ const SOOT = '#2a2522';
 let BURNT = true;
 const DARK = '#0c0d10';
 
-const isWall = (k: Kind): k is Wall => k === 'rock' || k === 'ruin' || k === 'bank';
+const isWall = (k: Kind): k is Wall => k === 'rock' || k === 'ruin' || k === 'bank' || k === 'hill';
 const isFloor = (k: Kind): k is Floor => k in FLOORS;
 
 export function bakeMap(def: MapDef): BakedMap {
@@ -285,6 +289,14 @@ function paintFloor(f: Floor, x: number, y: number, seed: number): string {
       const n = fbm2(x * 0.08, y * 0.08, 3, seed + 2) + d;
       return n > 0.3 ? ramp[0] : n > -0.1 ? ramp[1] : n > -0.4 ? ramp[2] : ramp[3];
     }
+    case 'meadow': {
+      // Grass in tufts: two noise scales, short vertical blades, and a few pale flowers.
+      const h = hash2(x, y, seed + 31);
+      if (h < 0.0016) return '#d9d0b4';
+      if (h < 0.0024) return '#c9a9b8';
+      const n = fbm2(x * 0.04, y * 0.05, 3, seed + 9) * 0.75 + fbm2(x * 0.5, y * 0.18, 1, seed + 4) * 0.3 + d;
+      return n > 0.32 ? ramp[0] : n > -0.02 ? ramp[1] : n > -0.34 ? ramp[2] : ramp[3];
+    }
     case 'ash': case 'grass': {
       const n = fbm2(x * 0.05, y * 0.07, 3, seed + 9) * 0.8 + fbm2(x * 0.3, y * 0.4, 1, seed + 4) * 0.25 + d;
       return n > 0.3 ? ramp[0] : n > -0.05 ? ramp[1] : n > -0.35 ? ramp[2] : ramp[3];
@@ -308,10 +320,11 @@ function paintFace(k: Wall, ramp: Ramp4, x: number, y: number, fy: number, fh: n
     if (BURNT && soot > 0.55) return SOOT;
     return (x + off) % 9 === 1 || (fy - 3) % 4 === 0 ? ramp[0] : soot > 0.32 ? ramp[2] : ramp[1];
   }
-  if (k === 'bank') {
+  if (k === 'bank' || k === 'hill') {
     // Earth bank: a grass lip that hangs over, packed soil with stones, darker toward the foot.
     const lip = 3 + Math.round((fbm2(x * 0.25, 1, 1, seed) + 1) * 1.5);
-    if (fy < lip) return fy === 0 ? '#8a8660' : fy === lip - 1 ? '#4a4732' : '#6f6b4c';
+    const g = k === 'hill' ? ['#86995c', '#3e4d2e', '#63794a'] : ['#8a8660', '#4a4732', '#6f6b4c'];
+    if (fy < lip) return fy === 0 ? g[0] : fy === lip - 1 ? g[1] : g[2];
     const sx = Math.floor(x / 7), sy = Math.floor((fy + (sx % 2) * 3) / 6);
     const h = fbm2(sx * 2.3, sy * 3.1, 1, seed + 3);
     if (h > 0.35) {

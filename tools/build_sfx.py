@@ -39,6 +39,10 @@ SOURCES = {
     'paper':      FS + '547/547980_2891553-hq.mp3',    # freesound.org/s/547980  "Paper Unfolding Quickly" by coolernow123
     'letter':     FS + '698/698199_8455865-hq.mp3',    # freesound.org/s/698199  "Opening and closing a letter" by Aurelon
     'paper_hands': FS + '693/693923_8455865-hq.mp3',   # freesound.org/s/693923  "Paper in hands" by Aurelon
+    'meadow':     FS + '815/815552_1481531-hq.mp3',    # freesound.org/s/815552  "Summer meadow - Houghton Lodge" by richwise
+    'crickets':   FS + '451/451570_612689-hq.mp3',     # freesound.org/s/451570  "crickets residential night" by kyles
+    'dig':        FS + '618/618316_13093778-hq.mp3',   # freesound.org/s/618316  "digging - bird seed with a trowel" by chonkdonk
+    'pour':       FS + '739/739415_6617261-hq.mp3',    # freesound.org/s/739415  "Watering Plant" by om.satalkar
     'kenney':     'https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip',  # Kenney "RPG sounds", CC0
     # Music (CC0): "Catmint" by Kistol, opengameart.org/content/catmint (the looped version).
     'catmint':    'https://opengameart.org/sites/default/files/catmint_in_c_major_looped.ogg',
@@ -72,12 +76,17 @@ CUTS = {
     'click': ('kenney:metalClick', 0, 0.2, 0.08, -14),
     'letter-open': ('letter', 1.65, 1.6, 0.4, -6), 'letter-close': ('letter', 8.9, 1.7, 0.5, -6),
     'paper-handle': ('paper_hands', 0.9, 0.78, 0.2, -7),
+    'chop': ('kenney:chop', 0, 0.5, 0.2, -5),
+    'dig-1': ('dig', 1.90, 0.36, 0.12, -6), 'dig-2': ('dig', 3.86, 0.32, 0.1, -6), 'dig-3': ('dig', 5.60, 0.40, 0.12, -6),
+    'water': ('pour', 3.4, 1.5, 0.5, -8),
 }
 # Seamless loops: name -> (source, start s, length s, crossfade s, loudness as RMS dB)
 LOOPS = {
     'amb-cave': ('cave', 40.0, 24.0, 3.0, -30),
     'amb-wind': ('wind', 10.0, 32.0, 3.0, -24),
     'amb-fire': ('fire', 2.0, 24.0, 3.0, -28),
+    'amb-meadow': ('meadow', 20.0, 40.0, 3.0, -30),
+    'amb-night': ('crickets', 4.0, 40.0, 3.0, -32),
 }
 
 

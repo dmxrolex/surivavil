@@ -4,6 +4,7 @@ import { MAPS, type StoryMap } from '../story/maps';
 import { StoryBase, type Actor, type Speaker } from '../story/StoryBase';
 import { ambient, music, react, sfx, type Surface } from '../audio/sound';
 import { el, mount } from '../ui/ui';
+import { HomesteadScene } from './HomesteadScene';
 
 /**
  * Story maps after the Collapse: the dark tunnel, the climb out, the burnt
@@ -662,13 +663,14 @@ export class FieldScene extends StoryBase {
     const card = el('div', 'sheet end-card');
     card.innerHTML = `
       <div style="font-size:.68em;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:600">End of the Prologue</div>
-      <h3>Green Hollow comes next</h3>
-      <p>In the next build, Jonas, Ob and Lauren make a homestead in Green Hollow: farm, chop, mine, craft and cook.</p>
-      <div class="buttons"><button class="btn">Back to title</button><button class="btn primary">Replay prologue</button></div>`;
+      <h3>Chapter One: Green Hollow</h3>
+      <p>A year on, Jonas, Ob and Lauren live in the one valley the fire missed. Work the field, cut wood, break stone, and get through the days.</p>
+      <div class="buttons"><button class="btn">Back to title</button><button class="btn">Replay prologue</button><button class="btn primary">Begin Chapter One</button></div>`;
     mount(card);
-    const [toTitle, replay] = card.querySelectorAll('button');
+    const [toTitle, replay, next] = card.querySelectorAll('button');
     toTitle.addEventListener('click', () => this.scene.start('Title', { quick: true }));
     replay.addEventListener('click', () => { music(0, 1, 1); this.scene.start('Field', { map: 'morning' }); });
+    next.addEventListener('click', () => HomesteadScene.fresh(this));
     toTitle.addEventListener('click', () => music(0, 1, 1));
   }
 }

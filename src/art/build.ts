@@ -9,6 +9,7 @@ import { dialogueBox, namePlate, nextArrow } from './dialogue';
 import { Planet } from './planet';
 import { C } from './palette';
 import * as ruins from './ruins';
+import * as hollow from './hollow';
 import { bakeMap } from './tiles';
 import { MAPS } from '../story/maps';
 
@@ -137,6 +138,17 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     registerFrames(scene, 'rug', [ruins.rug()]);
     registerFrames(scene, 'stool', [ruins.stool()]);
     registerFrames(scene, 'blue-stone', [ruins.blueStone()]);
+  }],
+  ['Planting Green Hollow', (scene) => {
+    registerFrames(scene, 'oak', [hollow.tree(0), hollow.tree(1), hollow.tree(2)]);
+    registerFrames(scene, 'stump', [hollow.stump()]);
+    registerFrames(scene, 'young-tree', [hollow.sapling()]);
+    registerFrames(scene, 'boulder', [hollow.rock(0), hollow.rock(1)]);
+    registerFrames(scene, 'soil', [hollow.soil(0), hollow.soil(1)]);
+    for (const id of ['turnip', 'potato'] as const)
+      registerFrames(scene, `crop-${id}`, [0, 1, 2, 3].map((st) => hollow.crop(id, st)));
+    for (const [id, draw] of Object.entries(hollow.ICONS)) registerFrames(scene, `icon-${id}`, [draw()]);
+    registerFrames(scene, 'cursor', [hollow.cursor()]);
   }],
   ['Walking the old roads', (scene) => {
     for (const m of Object.values(MAPS)) {

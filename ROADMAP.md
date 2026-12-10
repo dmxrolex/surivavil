@@ -215,14 +215,16 @@ Each phase lists what gets built and what "done" means. Tick boxes as we go.
 - **Done when:** you can play the full prologue from the last morning to the ruined home. Done.
 
 ### Phase 3: Chapter 1, the life loop
-- [ ] Homestead map in Green Hollow
-- [ ] Inventory and hotbar (rounded iOS-like UI)
-- [ ] Tools: axe, pickaxe, hoe, watering can
-- [ ] Farming: till, plant, water, grow stages, harvest
-- [ ] Chopping and mining with resource nodes that respawn
+- [x] Homestead map in Green Hollow
+- [x] Inventory and hotbar (rounded iOS-like UI)
+- [x] Tools: axe, pickaxe, hoe, watering can
+- [x] Farming: till, plant, water, grow stages, harvest
+- [x] Chopping and mining with resource nodes that respawn
 - [ ] Crafting bench and recipes; cooking
-- [ ] Day and night cycle; sleep; calendar
-- [ ] Save and load (local)
+- [x] Day and night cycle; sleep
+- [ ] Calendar (week days, a note of what is coming)
+- [x] Save and load (local)
+- [x] Tutorial through the objective card: till, plant, water, wood, stone, bed
 - [ ] Ob and Lauren leave (story beat)
 - **Done when:** you can live one in-game week on the homestead and save.
 
