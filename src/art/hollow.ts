@@ -6,8 +6,9 @@ import { rng } from './noise';
 // soil to work, crops, and the small icons for the hotbar. Flat tones lit from
 // the top-left, outlined, in the same muted ramps as the rest of the game.
 
-const BARK = ['#8a6446', '#6e4d36', '#533a29', '#3a281d'] as const;
-const LEAF = ['#9bb36e', '#7f9a5c', '#64804a', '#4a6338', '#35482a'] as const;
+const BARK = ['#9a6440', '#7a4a2e', '#5a3420', '#3e2316'] as const;
+const LEAF = ['#9ccb6a', '#74ad50', '#548d45', '#3a6d3e', '#285236'] as const;
+const LEAF_LINE = '#17301f';
 const ROCK = ['#a8a196', '#8a8378', '#6d675e', '#504b45'] as const;
 const SOIL = ['#8a6a4e', '#71553f', '#5a4331', '#3e2d21'] as const;
 const WET = ['#4e4038', '#3d322c', '#2f2622', '#211a17'] as const;
@@ -46,7 +47,7 @@ export function tree(v: number): PixelCanvas {
     const x = 8 + Math.floor(r() * 32), y = 4 + Math.floor(r() * 34);
     if (p.has(x, y)) p.set(x, y, r() < 0.6 ? LEAF[0] : LEAF[3]);
   }
-  return p.outline(C.outline);
+  return p.outline(LEAF_LINE);
 }
 
 /** What is left after the axe: a stump with rings. */
@@ -63,7 +64,7 @@ export function sapling(): PixelCanvas {
   const p = new PixelCanvas(16, 22);
   p.rect(7, 10, 2, 11, BARK[1]);
   p.ellipse(8, 8, 6, 6, LEAF[2]); p.ellipse(7, 6, 4, 4, LEAF[1]); p.ellipse(6, 5, 2, 2, LEAF[0]);
-  return p.outline(C.outline);
+  return p.outline(LEAF_LINE);
 }
 
 /** A field rock. Variant 1 has copper ore showing in it. */
@@ -173,4 +174,82 @@ export function cursor(): PixelCanvas {
   const c = '#efe6d2';
   for (const [x, y] of [[0, 1], [1, 0], [0, 2], [2, 0], [15, 1], [14, 0], [15, 2], [13, 0], [0, 14], [1, 15], [0, 13], [2, 15], [15, 14], [14, 15], [15, 13], [13, 15]] as const) p.set(x, y, c, 220);
   return p;
+}
+
+/** A round bush of clumped leaves. */
+export function bush(v: number): PixelCanvas {
+  const p = new PixelCanvas(22, 17);
+  const r = rng(700 + v);
+  const clumps: [number, number, number][] = [[11, 10, 6], [6, 11, 4.5], [16, 11, 4.5], [9, 7, 4], [14, 7, 4]];
+  for (const [cx, cy, cr] of clumps.map(([a, b, c]) => [a + (r() - 0.5) * 2, b, c] as [number, number, number]))
+    for (let y = Math.floor(cy - cr); y <= cy + cr; y++)
+      for (let x = Math.floor(cx - cr); x <= cx + cr; x++) {
+        const dx = (x - cx) / cr, dy = (y - cy) / cr, d = dx * dx + dy * dy;
+        if (d > 1 || y > 15) continue;
+        const lit = -dx * 0.6 - dy * 0.9 + (1 - d) * 0.2;
+        p.set(x, y, lit > 0.7 ? LEAF[0] : lit > 0.1 ? LEAF[1] : lit > -0.5 ? LEAF[2] : LEAF[3]);
+      }
+  for (let i = 0; i < 5; i++) { const x = 4 + Math.floor(r() * 14), y = 4 + Math.floor(r() * 7); if (p.has(x, y)) p.set(x, y, LEAF[0]); }
+  if (v === 1) for (const [x, y] of [[7, 8], [13, 6], [15, 11]]) { p.set(x, y, '#d9566a'); p.set(x + 1, y, '#a83a4e'); }
+  return p.outline(LEAF_LINE);
+}
+
+const ROOF = { ridge: '#7aa88e', light: '#5f8f78', base: '#457562', dark: '#2f5747', line: '#1f3a30' };
+const TIMBER = { light: '#bd6a40', base: '#a4532f', dark: '#86422a', seam: '#5e2b19', shadow: '#4a2214' };
+const GLASS = { frame: '#dcb47c', frameDark: '#a8804e', glass: '#3f5f78', shine: '#8fb0c8' };
+
+/**
+ * The cabin from outside: a shingled roof over timber walls, a chimney, two
+ * windows and an open door. 200 x 156, drawn over the cabin's footprint; it
+ * fades away when Jonas is inside. `door` is the door's left edge in local x.
+ */
+export function house(door: number): PixelCanvas {
+  const W = 200, H = 156, ROOF_BOTTOM = 112;
+  const p = new PixelCanvas(W, H);
+  // Roof: rows of shingles, staggered, darker toward the eaves and at the ends.
+  for (let y = 8; y < ROOF_BOTTOM; y++) {
+    const row = Math.floor((y - 8) / 6), ry = (y - 8) % 6;
+    for (let x = 0; x < W; x++) {
+      const sx = (x + (row % 2) * 5) % 10;
+      let c = ry === 0 ? ROOF.light : ry === 5 ? ROOF.line : sx === 0 ? ROOF.dark : ROOF.base;
+      if (y < 13) c = y === 8 ? ROOF.line : ROOF.ridge;
+      if ((x < 4 || x > W - 5) && c !== ROOF.line) c = ROOF.dark;
+      if (y > ROOF_BOTTOM - 10 && c === ROOF.base && (x + y) % 3 === 0) c = ROOF.dark;
+      p.set(x, y, c);
+    }
+  }
+  for (let x = 0; x < W; x++) { p.set(x, ROOF_BOTTOM - 2, ROOF.line); p.set(x, ROOF_BOTTOM - 1, TIMBER.seam); }
+  // Chimney over the hearth.
+  for (let y = 0; y < 26; y++)
+    for (let x = 44; x < 60; x++) {
+      const edge = x === 44 || x === 59 || y === 0;
+      const brick = (y % 4 === 3) || ((x + (Math.floor(y / 4) % 2) * 3) % 6 === 0);
+      p.set(x, y, edge ? '#2a2420' : y < 3 ? '#9a9286' : brick ? '#5a524a' : x < 48 ? '#8a8276' : '#756d63');
+    }
+  // Timber wall: vertical boards under a band of shadow from the eaves.
+  for (let y = ROOF_BOTTOM; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const bx = x % 8;
+      let c = y < ROOF_BOTTOM + 4 ? TIMBER.shadow : bx === 0 ? TIMBER.seam : bx === 1 ? TIMBER.light : bx === 7 ? TIMBER.dark : TIMBER.base;
+      if (y >= H - 5) c = y === H - 5 ? '#2e2a26' : (x + (y % 2) * 4) % 8 === 0 ? '#4e4842' : y === H - 4 ? '#8a8276' : '#6d665d';
+      p.set(x, y, c);
+    }
+  // Windows with a cross bar and a glint.
+  for (const wx of [26, 150])
+    for (let y = 120; y < 142; y++)
+      for (let x = wx; x < wx + 24; x++) {
+        const fx = x - wx, fy = y - 120;
+        const frame = fx < 2 || fx > 21 || fy < 2 || fy > 19 || fx === 11 || fx === 12 || fy === 10;
+        let c = frame ? (fy > 19 || fx > 21 ? GLASS.frameDark : GLASS.frame) : GLASS.glass;
+        if (!frame && (fx + fy) % 9 === 0 && fx < 11 && fy < 10) c = GLASS.shine;
+        p.set(x, y, c);
+      }
+  // The open door.
+  for (let y = 116; y < H - 4; y++)
+    for (let x = door - 2; x < door + 18; x++) {
+      const fx = x - door;
+      const frame = fx < 0 || fx > 15 || y < 119;
+      p.set(x, y, frame ? (fx < 0 ? GLASS.frame : TIMBER.seam) : y < 124 ? '#160d08' : '#24160f');
+    }
+  return p.outline('#1f140e');
 }

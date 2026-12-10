@@ -35,6 +35,8 @@ export class HomesteadScene extends StoryBase {
   private rocks: Rock[] = [];
   private plots = new Map<string, PlotView>();
   private cursor!: Phaser.GameObjects.Image;
+  private roof!: Phaser.GameObjects.Image;
+  private inside!: Phaser.Geom.Rectangle;
   private shade!: Phaser.GameObjects.Rectangle;
   private swinging = false;
   private pointer?: { x: number; y: number; at: number };
@@ -79,6 +81,15 @@ export class HomesteadScene extends StoryBase {
     this.shade = this.w(this.add.rectangle(0, 0, W, H, 0xffffff).setOrigin(0).setDepth(4500).setBlendMode(Phaser.BlendModes.MULTIPLY));
 
     this.buildNodes();
+    for (const [x, y, v] of HOLLOW.bushes) {
+      this.w(this.add.image(x, y, 'bush', String(v)).setOrigin(0.5, 1).setDepth(y));
+      this.block(x, y, 16, 5);
+    }
+    // The cabin from outside. Its roof lifts away while Jonas is indoors.
+    const cab = HOLLOW.cabin;
+    const bottom = (cab.r + cab.h) * TILE;
+    this.roof = this.w(this.add.image((cab.c + cab.w / 2) * TILE, bottom, 'house').setOrigin(0.5, 1).setDepth(bottom));
+    this.inside = new Phaser.Geom.Rectangle((cab.c + 1) * TILE, (cab.r + 1) * TILE, (cab.w - 2) * TILE, (cab.h - 1) * TILE - 4);
     for (const key of Object.keys(this.save.farm)) this.drawPlot(key);
     this.buildBar();
     this.addSpot({ ...this.markSpot('well', 30), verb: 'Fill', label: 'the watering can', use: () => this.fillCan() });
@@ -323,8 +334,8 @@ export class HomesteadScene extends StoryBase {
 
   /** Grass and bare earth can be worked; floors, paths, and anything standing in the way cannot. */
   private tillable(c: number, r: number): boolean {
-    const kind = HOLLOW.legend[HOLLOW.rows[r]?.[c] ?? ''];
-    if (kind !== 'meadow' && kind !== 'dirt') return false;
+    const ch = HOLLOW.rows[r]?.[c];
+    if (ch !== 'm' && ch !== '.') return false;
     const rect = new Phaser.Geom.Rectangle(c * TILE + 1, r * TILE + 1, TILE - 2, TILE - 2);
     return !this.blocks.some((b) => Phaser.Geom.Intersects.RectangleToRectangle(rect, b));
   }
@@ -550,6 +561,8 @@ export class HomesteadScene extends StoryBase {
     if (show) this.cursor.setPosition(at!.c * TILE, at!.r * TILE);
     // Trees go see-through when Jonas walks behind them.
     const me = this.you.sprite;
+    const indoors = this.inside.contains(me.x, me.y);
+    this.roof.setAlpha(Phaser.Math.Linear(this.roof.alpha, indoors ? 0 : 1, Math.min(1, dt / 120)));
     for (const tr of this.trees) {
       if (!tr.hp) continue;
       const behind = me.y < tr.y - 4 && me.y > tr.y - 62 && Math.abs(me.x - tr.x) < 22;
@@ -789,8 +802,8 @@ export class HomesteadScene extends StoryBase {
   protected minimapKey(): string { return 'map-hollow'; }
 
   protected surfaceAt(x: number, y: number): Surface {
-    const kind = HOLLOW.legend[HOLLOW.rows[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] ?? ''];
-    return kind === 'plank' ? 'wood' : 'dirt';
+    const ch = HOLLOW.rows[Math.floor(y / TILE)]?.[Math.floor(x / TILE)];
+    return ch === 'P' || ch === '=' ? 'wood' : 'dirt';
   }
 
   /** Starts Chapter One fresh (used by the prologue's end card and the title). */

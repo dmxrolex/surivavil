@@ -11,7 +11,8 @@ import { C } from './palette';
 import * as ruins from './ruins';
 import * as hollow from './hollow';
 import { bakeMap } from './tiles';
-import { MAPS } from '../story/maps';
+import { HOLLOW, MAPS } from '../story/maps';
+import { bakeHollow } from './hollowmap';
 
 /** Assets the loading screen itself needs. */
 export function buildLoadingAssets(scene: Phaser.Scene): void {
@@ -149,6 +150,12 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
       registerFrames(scene, `crop-${id}`, [0, 1, 2, 3].map((st) => hollow.crop(id, st)));
     for (const [id, draw] of Object.entries(hollow.ICONS)) registerFrames(scene, `icon-${id}`, [draw()]);
     registerFrames(scene, 'cursor', [hollow.cursor()]);
+    registerFrames(scene, 'bush', [hollow.bush(0), hollow.bush(1)]);
+    const cab = HOLLOW.cabin;
+    registerFrames(scene, 'house', [hollow.house((cab.door - cab.c) * 16 + 4)]);
+    const baked = bakeHollow(HOLLOW.rows, HOLLOW.seed);
+    registerFrames(scene, 'map-hollow', [baked.canvas]);
+    scene.registry.set('map-hollow', baked);
   }],
   ['Walking the old roads', (scene) => {
     for (const m of Object.values(MAPS)) {

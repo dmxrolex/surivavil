@@ -36,7 +36,7 @@ const t = (c: number, r: number): [number, number] => [c * TILE + TILE / 2, r * 
 const LEGEND: Record<string, Kind> = {
   '#': 'rock', 'S': 'ruin', 'B': 'bank', ' ': 'void', 'R': 'rubble', 'H': 'shaft',
   '.': 'dirt', 'a': 'ash', ',': 'grass', '=': 'path', 'c': 'cobble', 'P': 'plank', 's': 'stone',
-  'm': 'meadow', 'h': 'hill',
+  'm': 'meadow', 'h': 'hill', 'f': 'rubble',
 };
 
 /** A small helper for drawing maps out of rectangles instead of typing every row. */
@@ -276,18 +276,26 @@ export interface HollowMap extends StoryMap {
   rocks: [number, number, number][];
   /** The tiles that can be worked with the hoe: [col, row, w, h]. */
   field: [number, number, number, number];
+  /** Bottom-centre of each bush, and its variant (1 has berries). */
+  bushes: [number, number, number][];
+  /** The cabin's outer walls in tiles [col, row, w, h] and its door column: the roof covers them. */
+  cabin: { c: number; r: number; w: number; h: number; door: number };
 }
 
 function hollow(): HollowMap {
   const g = new Grid(44, 30, 'm');
   // A green hillside closes the hollow to the north.
-  g.rect(0, 0, 44, 2, 'h').rect(0, 2, 4, 1, 'h').rect(31, 2, 9, 1, 'h').rect(42, 2, 2, 2, 'h');
-  g.scatter(9, 70, 'm', '.', [0, 3, 44, 27]);
+  g.rect(0, 0, 44, 2, 'h').rect(0, 2, 4, 1, 'h').rect(33, 2, 7, 1, 'h').rect(42, 2, 2, 2, 'h');
+  // A few patches of bare earth, each a small rounded blob.
+  for (const [c, r] of [[2, 11], [36, 9], [27, 19], [9, 22], [39, 24], [15, 27]] as const)
+    g.rect(c, r, 3, 2, '.').set(c + 1, r - 1, '.').set(c + 1, r + 2, '.');
   g.house(5, 3, 12, 9, 'P', [[6, 8]]);
-  g.road(11, 12, 11, 15, '=');
-  g.road(11, 15, 21, 15, '=');
-  g.road(21, 15, 22, 29, '=');
+  // The field, fenced, with a gate at the bottom.
   g.rect(20, 4, 12, 9, '.');
+  g.rect(19, 3, 14, 1, 'f').rect(19, 13, 14, 1, 'f').rect(19, 3, 1, 11, 'f').rect(32, 3, 1, 11, 'f');
+  g.set(25, 13, '.').set(26, 13, '.');
+  // Plank stepping paths: door to the well, the well to the gate, and on south.
+  g.rect(11, 12, 1, 4, '=').rect(11, 15, 11, 1, '=').rect(21, 15, 1, 15, '=').rect(22, 14, 4, 1, '=').rect(25, 14, 1, 1, '=');
   return {
     id: 'hollow',
     rows: g.toRows(),
@@ -297,6 +305,7 @@ function hollow(): HollowMap {
     burnt: false,
     air: 'none',
     field: [20, 4, 12, 9],
+    cabin: { c: 5, r: 3, w: 12, h: 9, door: 11 },
     objects: [
       { tex: 'rug', x: 184, y: 146, flat: true },
       { tex: 'hearth-lit', x: 128, y: 108, block: [36, 10], anim: 'hearth-fire' },
@@ -315,13 +324,17 @@ function hollow(): HollowMap {
       [432, 322, 0], [472, 352, 1], [522, 312, 0], [452, 404, 0], [542, 384, 1], [504, 444, 0],
       [170, 264, 0], [236, 300, 1], [596, 404, 0], [140, 318, 0],
     ],
+    bushes: [
+      [76, 210, 0], [262, 214, 1], [300, 120, 0], [304, 60, 1], [536, 196, 0], [560, 300, 1], [392, 284, 0],
+      [96, 370, 1], [200, 360, 0], [384, 452, 1], [588, 470, 0], [660, 380, 0], [536, 60, 1], [150, 220, 0],
+    ],
     marks: {
       wake: [196, 142], bed: [236, 122], door: [184, 184], out: [184, 210],
-      well: [280, 236], field: [416, 136], ob: [132, 236], lauren: [336, 208], south: [352, 470],
+      well: [280, 236], field: [416, 136], ob: [132, 236], lauren: [440, 238], south: [352, 470],
     },
   };
 }
 export const HOLLOW = hollow();
 
-export const MAPS: Record<string, StoryMap> = { morning: MORNING, tunnel: TUNNEL, village: VILLAGE, home: HOME, hollow: HOLLOW };
+export const MAPS: Record<string, StoryMap> = { morning: MORNING, tunnel: TUNNEL, village: VILLAGE, home: HOME };
 export { t as tileCentre };
