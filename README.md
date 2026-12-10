@@ -3,7 +3,7 @@
 A story-driven, top-down pixel-art action RPG for PC, with farming, crafting and (later) clans and territory war.
 
 - **Plan and decisions:** [ROADMAP.md](ROADMAP.md). Read this first.
-- **Current build:** Phase 3 has started. The whole prologue is playable (the last morning at home, the mine, the tunnel, the burned village, the ruined house), and Chapter One opens in Green Hollow: a field to till, plant, water and harvest, trees and rocks that grow back, day and night, sleep, and saving.
+- **Current build:** Phase 3 has started. The story opens with Doctor Gorr: Titan's fall, then one night in his workshop with his daughter Yara and Edwin Hale. Then the whole prologue is playable (the last morning at home, the mine, the tunnel, the burned village, the ruined house), and Chapter One opens in Green Hollow: a field to till, plant, water and harvest, trees and rocks that grow back, day and night, sleep, and saving.
 
 ## Run it
 
@@ -70,6 +70,6 @@ src/
   data/lands.ts      the Eight Lands
   game/              items, the pack, and the Green Hollow save (localStorage)
   story/             StoryBase (dialogue, walking, guides), the maps
-  scenes/            Boot (loading), Title (Eight Lands), Story (mine), Field (prologue maps), Homestead (Chapter One)
+  scenes/            Boot (loading), Title (Eight Lands), Story (mine), Field (prologue maps), Homestead (Chapter One), Gorr (the opening)
   ui/                sharp HTML UI on top: rounded, iPhone-style cards
 ```
