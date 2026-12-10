@@ -140,7 +140,8 @@ export class FieldScene extends StoryBase {
     ambient('hearth');
     music(0.5);
     await this.wait(1200);
-    await this.chapter('Prologue', 'Millbrook');
+    await this.chapter('prologue');
+    this.markBeat('morning');
     await this.lines([
       { text: 'Millbrook. A mining village under a grey sky.' },
       { text: 'Jonas had a shift at seven. As usual, he was late.' },
@@ -285,6 +286,7 @@ export class FieldScene extends StoryBase {
   // ================================================================ the tunnel
 
   private async tunnel(): Promise<void> {
+    this.markBeat('collapse');
     const cam = this.cameras.main;
     const jonas = this.place('Jonas', 'jonas', 'left');
     const ob = this.place('Ob', 'ob', 'right');
@@ -425,6 +427,7 @@ export class FieldScene extends StoryBase {
     await climb(jonas);
     await this.fadeOut(1400);
     ambient('none');
+    this.markBeat('climb');
     await this.caption('Two hundred rungs. Nobody spoke.', 3200);
     this.scene.start('Field', { map: 'village' });
   }
@@ -432,6 +435,7 @@ export class FieldScene extends StoryBase {
   // ================================================================ the village
 
   private async village(): Promise<void> {
+    this.markBeat('village');
     const cam = this.cameras.main;
     const jonas = this.place('Jonas', 'start', 'down');
     const ob = this.place('Ob', 'ob', 'down');
@@ -512,6 +516,7 @@ export class FieldScene extends StoryBase {
   // ================================================================ home
 
   private async home(): Promise<void> {
+    this.markBeat('home');
     const cam = this.cameras.main;
     const jonas = this.place('Jonas', 'enter', 'up');
     cam.centerOn(jonas.sprite.x, jonas.sprite.y - 40);
@@ -652,8 +657,8 @@ export class FieldScene extends StoryBase {
     await this.caption('They searched for three more days.', 3400);
     await this.caption('They found no one.', 3400);
     await this.caption('Jonas tied the green ribbon around his wrist. He never took it off.', 4200);
-    await this.caption('<span style="font-size:1.5em;font-weight:600;color:#efe6d2">One year later.</span>', 3200);
-    await this.chapter('Chapter One', 'A Year of Silence', 3400);
+    await this.caption('<span class="big">One year later.</span>', 3200);
+    await this.chapter('one');
     this.endCard();
   }
 

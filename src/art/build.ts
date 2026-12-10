@@ -5,7 +5,6 @@ import * as props from './props';
 import { logo, logoSprout } from './logo';
 import { buildMine } from './mine';
 import { PORTRAITS, drawPortrait } from './portraits';
-import { dialogueBox, namePlate, nextArrow } from './dialogue';
 import { Planet } from './planet';
 import { C } from './palette';
 import * as ruins from './ruins';
@@ -110,9 +109,6 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     for (const [name, spec] of Object.entries(PORTRAITS)) {
       registerFrames(scene, `portrait-${name}`, [drawPortrait(spec, 0), drawPortrait(spec, 1), drawPortrait(spec, 2)]);
     }
-    registerFrames(scene, 'dlg-box', [dialogueBox(242, 52)]);
-    registerFrames(scene, 'dlg-plate', [namePlate(54, 12)]);
-    registerFrames(scene, 'dlg-next', [nextArrow()]);
   }],
   ['Lighting the lanterns', (scene) => {
     registerFrames(scene, 'lantern', [0, 1, 2, 3].map(props.lantern));

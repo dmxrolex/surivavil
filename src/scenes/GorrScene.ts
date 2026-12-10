@@ -3,6 +3,7 @@ import { StoryBase, ZOOM, type Actor } from '../story/StoryBase';
 import { ambient, react, sfx, type Surface } from '../audio/sound';
 import { LAB_H, LAB_W, LAB_WALL, VISTA_H, VISTA_W } from '../art/gorr';
 import type { BakedMap } from '../art/tiles';
+import { resetFrom } from '../story/progress';
 
 /** Where things stand in the workshop (feet / base points). */
 const AT = {
@@ -28,6 +29,8 @@ export class GorrScene extends StoryBase {
   create(): void {
     this.setup(VISTA_W, VISTA_H, 'Story Mode · Prologue');
     this.registry.set('flags', {});
+    // A new story from the very start.
+    resetFrom('opening');
     void this.run();
   }
 
@@ -48,6 +51,7 @@ export class GorrScene extends StoryBase {
   // ================================================================ Titan
 
   private async titan(): Promise<void> {
+    this.markBeat('titan');
     const cam = this.cameras.main;
     cam.setZoom(1.82).setBounds(0, 0, VISTA_W, VISTA_H).centerOn(VISTA_W / 2, VISTA_H / 2);
     // A slow push in over the whole sequence, so the land is never quite still.
@@ -133,12 +137,13 @@ export class GorrScene extends StoryBase {
   private async run(): Promise<void> {
     await this.titan();
     await this.wait(500);
-    await this.chapter('Before the story', 'The Doctor’s Lamp', 3000);
+    await this.chapter('opening');
 
     const { gorr, yara } = this.buildLab();
+    this.markBeat('lab');
     ambient('hearth');
     this.cameras.main.fadeIn(1600, 0, 0, 0);
-    await this.caption('<span style="font-size:1.4em;font-weight:600;color:#efe6d2">Doctor Gorr’s workshop. Midnight.</span>', 2600);
+    await this.caption('<span class="big">Doctor Gorr’s workshop. Midnight.</span>', 2600);
 
     await this.lines([
       { who: 'Gorr', text: 'Six stones, steady. And the seventh still won’t wake.', react: 'hm' },
@@ -158,7 +163,7 @@ export class GorrScene extends StoryBase {
     await this.edwin(gorr, yara);
     await this.morning(gorr, yara);
 
-    await this.caption('<span style="font-size:1.5em;font-weight:600;color:#efe6d2">Three days later.</span>', 2800);
+    await this.caption('<span class="big">Three days later.</span>', 2800);
     await this.caption('Far from the plain, in the mining village of Millbrook, a man named Jonas was waking up.', 4200);
     this.scene.start('Field', { map: 'morning' });
   }
@@ -282,6 +287,7 @@ export class GorrScene extends StoryBase {
 
   /** Edwin Hale comes in from the dark with the council's news and a stone. */
   private async edwin(gorr: Actor, yara: Actor): Promise<void> {
+    this.markBeat('edwin');
     this.hideBox();
     for (let i = 0; i < 3; i++) { sfx('thud'); await this.wait(280); }
     await this.wait(300);
@@ -363,6 +369,7 @@ export class GorrScene extends StoryBase {
 
   /** The bad night, and the choice in the grey morning. */
   private async morning(gorr: Actor, yara: Actor): Promise<void> {
+    this.markBeat('engine');
     this.face(yara, 'right');
     await this.cough(yara, 'idle');
     await this.cough(yara, 'idle');

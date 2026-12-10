@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { clearUI, el, ICON, mount, sheet, unmount } from '../ui/ui';
 import { DIRS, WALK_FRAMES, type Dir } from '../art/cast';
 import { music, react, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
+import * as book from '../art/book';
+import { CHAPTERS, chapterById, chapterShare, chapterState, currentChapter, done, mark, resetFrom, startChapter, storyShare } from './progress';
 
 export type Speaker = 'Jonas' | 'Ob' | 'Lauren' | 'Martha' | 'Lily' | 'Sam' | 'Gorr' | 'Yara' | 'Edwin';
 /** One line of dialogue. No speaker means the narrator. `react` plays a wordless sound
@@ -41,10 +43,17 @@ export interface Zone { rect: Phaser.Geom.Rectangle; enter: () => Promise<void> 
 
 /** World zoom: the camera sits close to the characters, like a classic RPG. */
 export const ZOOM = 4;
-const BOX = { x: 150, y: 252, w: 484, h: 104 };
-const PORTRAIT_POS = { x: 2, y: 360 };
-const PLATE = { x: 16, y: 330, w: 108, h: 24 };
 const WALK_SPEED = 64;
+
+/** Each person's colour, for their name in the dialogue box. */
+const NAME_COLOUR: Record<Speaker, string> = {
+  Jonas: '#e8b86a', Martha: '#ee9f86', Lily: '#9fd69a', Sam: '#86c3ec', Ob: '#d6a878',
+  Lauren: '#c8a8ec', Gorr: '#a9c6e0', Yara: '#8fdcc4', Edwin: '#e58c7c',
+};
+
+const PORTRAIT_URLS = new Map<Speaker, string>();
+
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const KEYS_WALK = '<span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> or arrows to walk';
 
@@ -59,20 +68,18 @@ export abstract class StoryBase extends Phaser.Scene {
   protected actors: Partial<Record<Speaker, Actor>> = {};
   protected quaking = false;
 
-  // Dialogue.
-  private box!: Phaser.GameObjects.Image;
-  private portrait!: Phaser.GameObjects.Image;
-  private plate!: Phaser.GameObjects.Image;
-  private nextArrow!: Phaser.GameObjects.Image;
-  private textEl?: HTMLElement;
+  // Dialogue: a panel with the speaker's portrait and name, all in the HTML layer.
+  private talk?: { root: HTMLElement; face: HTMLElement; name: HTMLElement; text: HTMLElement; next: HTMLElement };
+  private faceFrame = 0;
   /** The narrator: film bars, a dimmed world and centred text, with no box or portrait. */
   private cine?: { root: HTMLElement; text: HTMLElement; next: HTMLElement };
-  private nameEl?: HTMLElement;
   private speaking: Speaker | null = null;
   private talking = false;
   private advance?: () => void;
-  /** While a choice list or a note is open, keys go to it. */
-  private modal?: (key: 'up' | 'down' | 'ok') => void;
+  /** While a choice list or a note is open, keys go to it (a number picks a choice directly). */
+  private modal?: (key: 'up' | 'down' | 'ok' | number) => void;
+  private journalBtn?: HTMLElement;
+  private closeJournal?: () => void;
 
   private menuOpen = false;
   private closeMenu?: () => void;
@@ -101,10 +108,16 @@ export abstract class StoryBase extends Phaser.Scene {
   private moved = false;
 
   private onKey = (e: KeyboardEvent) => {
-    if (e.code === 'Escape') { e.preventDefault(); this.toggleMenu(); return; }
+    if (e.code === 'Escape') {
+      e.preventDefault();
+      if (this.closeJournal) this.closeJournal(); else this.toggleMenu();
+      return;
+    }
+    if (e.code === 'KeyJ' && !e.repeat) { this.toggleJournal(); return; }
     if (this.menuOpen || !this.modal) return;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') this.modal('up');
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') this.modal('down');
+    else if (/^(Digit|Numpad)[1-9]$/.test(e.code)) this.modal(Number(e.code.slice(-1)) - 1);
   };
 
   /** Sets up cameras, dialogue, HUD and input. Call first in create(). */
@@ -125,6 +138,8 @@ export abstract class StoryBase extends Phaser.Scene {
     this.busy = false;
     this.objective = '';
     this.cine = undefined;
+    this.talk = undefined;
+    this.closeJournal = undefined;
     this.goal = undefined;
     this.objectiveEl = undefined;
     this.mini = undefined;
@@ -145,8 +160,9 @@ export abstract class StoryBase extends Phaser.Scene {
     window.addEventListener('keydown', this.onKey);
     this.events.once('shutdown', () => {
       window.removeEventListener('keydown', this.onKey);
-      this.textEl = undefined;
-      this.nameEl = undefined;
+      this.talk = undefined;
+      this.journalBtn = undefined;
+      this.closeJournal = undefined;
       this.hint = undefined;
       this.cine = undefined;
       this.objectiveEl = undefined;
@@ -586,66 +602,67 @@ export abstract class StoryBase extends Phaser.Scene {
   // ---------------------------------------------------------------- dialogue
 
   private buildDialogue(): void {
-    const ui = <T extends Phaser.GameObjects.GameObject>(o: T) => { this.ui.add(o); return o; };
-    this.box = ui(this.add.image(BOX.x, BOX.y, 'dlg-box').setOrigin(0).setScale(2).setVisible(false));
-    this.portrait = ui(this.add.image(PORTRAIT_POS.x, PORTRAIT_POS.y, 'portrait-jonas', '0').setOrigin(0, 1).setScale(2).setVisible(false));
-    this.plate = ui(this.add.image(PLATE.x, PLATE.y, 'dlg-plate').setOrigin(0).setScale(2).setVisible(false));
-    this.nextArrow = ui(this.add.image(BOX.x + BOX.w - 24, BOX.y + BOX.h - 16, 'dlg-next').setScale(2).setVisible(false));
-    this.tweens.add({ targets: this.nextArrow, y: '+=2', duration: 420, yoyo: true, repeat: -1, ease: 'Stepped', easeParams: [2] });
-
     // The mouth moves while a line types; the eyes blink now and then.
     this.time.addEvent({
       delay: 110, loop: true,
       callback: () => {
-        if (!this.speaking || this.portrait.frame.name === '2') return;
-        this.portrait.setFrame(this.talking && this.portrait.frame.name === '0' ? '1' : '0');
+        if (!this.speaking || this.faceFrame === 2) return;
+        this.setFace(this.talking && this.faceFrame === 0 ? 1 : 0);
       },
     });
     this.time.addEvent({
       delay: 2600, loop: true,
       callback: () => {
         if (!this.speaking) return;
-        this.portrait.setFrame('2');
-        this.time.delayedCall(130, () => { if (this.speaking) this.portrait.setFrame('0'); });
+        this.setFace(2);
+        this.time.delayedCall(130, () => { if (this.speaking) this.setFace(0); });
       },
     });
   }
 
+  private setFace(f: number): void {
+    this.faceFrame = f;
+    if (this.talk) this.talk.face.style.backgroundPositionX = `${f * 50}%`;
+  }
+
+  /** A portrait's three frames (still, talking, blinking) as one image for the HTML layer. */
+  private portraitUrl(who: Speaker): string {
+    let u = PORTRAIT_URLS.get(who);
+    if (!u) {
+      u = (this.textures.get(`portrait-${who.toLowerCase()}`).getSourceImage() as HTMLCanvasElement).toDataURL();
+      PORTRAIT_URLS.set(who, u);
+    }
+    return u;
+  }
+
   private showBox(who: Speaker): void {
     this.hideNarration();
-    this.box.setVisible(true);
-    this.portrait.setVisible(true);
-    this.plate.setVisible(true);
-    this.portrait.setTexture(`portrait-${who.toLowerCase()}`, '0');
-    this.speaking = who;
-
-    if (!this.textEl) {
-      this.textEl = mount(el('div', 'dlg-text'), false);
-      this.nameEl = mount(el('div', 'dlg-name'), false);
-      Object.assign(this.nameEl.style, {
-        left: `${(PLATE.x / 640) * 100}%`, top: `${(PLATE.y / 360) * 100}%`,
-        width: `${(PLATE.w / 640) * 100}%`, height: `${(PLATE.h / 360) * 100}%`,
-      });
+    if (!this.talk) {
+      const root = mount(el('div', 'talk'), false);
+      root.innerHTML = '<div class="talk-panel"><div class="talk-name"><span class="n"></span></div><div class="talk-text"></div><div class="talk-next"></div></div><div class="talk-face"></div>';
+      this.talk = {
+        root, face: root.querySelector('.talk-face')!, name: root.querySelector('.talk-name')!,
+        text: root.querySelector('.talk-text')!, next: root.querySelector('.talk-next')!,
+      };
+      requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('on')));
     }
-    const left = 216;
-    Object.assign(this.textEl.style, {
-      left: `${(left / 640) * 100}%`,
-      top: `${((BOX.y + 16) / 360) * 100}%`,
-      width: `${((BOX.x + BOX.w - 34 - left) / 640) * 100}%`,
-    });
-    this.nameEl!.textContent = who;
-    this.nameEl!.style.display = 'flex';
+    const t = this.talk;
+    if (this.speaking !== who) {
+      t.face.style.backgroundImage = `url(${this.portraitUrl(who)})`;
+      t.name.querySelector('.n')!.textContent = who;
+      t.root.style.setProperty('--who', NAME_COLOUR[who]);
+      // A small nudge when the speaker changes, so the eye follows.
+      t.face.classList.remove('swap');
+      void t.face.offsetWidth;
+      t.face.classList.add('swap');
+    }
+    this.speaking = who;
+    this.setFace(0);
   }
 
   /** Switches from the speech box to the narrator's look. */
   private showNarration(): HTMLElement {
-    this.box.setVisible(false);
-    this.portrait.setVisible(false);
-    this.plate.setVisible(false);
-    this.nextArrow.setVisible(false);
-    this.speaking = null;
-    this.textEl?.remove(); this.nameEl?.remove();
-    this.textEl = undefined; this.nameEl = undefined;
+    this.hideTalk();
     if (!this.cine) {
       const root = mount(el('div', 'cine'), false);
       root.innerHTML = '<div class="cine-dim"></div><div class="cine-bar top"></div><div class="cine-bar bottom"><div class="cine-text"></div><div class="cine-next"></div></div>';
@@ -664,17 +681,18 @@ export abstract class StoryBase extends Phaser.Scene {
     window.setTimeout(() => c.root.remove(), 450);
   }
 
+  private hideTalk(): void {
+    const t = this.talk;
+    this.speaking = null;
+    if (!t) return;
+    this.talk = undefined;
+    t.root.classList.remove('on');
+    window.setTimeout(() => t.root.remove(), 260);
+  }
+
   protected hideBox(): void {
     this.hideNarration();
-    this.box.setVisible(false);
-    this.portrait.setVisible(false);
-    this.plate.setVisible(false);
-    this.nextArrow.setVisible(false);
-    this.speaking = null;
-    this.textEl?.remove();
-    this.nameEl?.remove();
-    this.textEl = undefined;
-    this.nameEl = undefined;
+    this.hideTalk();
     this.advance = undefined;
   }
 
@@ -696,9 +714,9 @@ export abstract class StoryBase extends Phaser.Scene {
   }
 
   /**
-   * Shows one line with a typewriter effect. Resolves when the player moves on.
-   * Lines with a speaker use the box and portrait; lines without one are the
-   * narrator, shown between film bars while the camera drifts on its own.
+   * Shows one line. People's lines type out in the box beside their portrait;
+   * the narrator's lines fade in word by word between film bars while the
+   * camera drifts on its own. Resolves when the player moves on.
    */
   protected say(line: Line, opts: { pan?: boolean } = {}): Promise<void> {
     return new Promise((resolve) => {
@@ -708,41 +726,43 @@ export abstract class StoryBase extends Phaser.Scene {
       if (who) {
         this.showBox(who);
         if (!this.quaking && opts.pan !== false) this.focus(who);
-        textEl = this.textEl!;
+        textEl = this.talk!.text;
       } else {
         textEl = this.showNarration();
         if (!this.quaking && opts.pan !== false) this.drift();
       }
-      const setNext = (on: boolean) => {
-        if (who) this.nextArrow.setVisible(on);
-        else this.cine?.next.classList.toggle('on', on);
-      };
-      textEl.textContent = '';
+      const setNext = (on: boolean) => (who ? this.talk?.next : this.cine?.next)?.classList.toggle('on', on);
       setNext(false);
-      let shown = 0;
       this.talking = true;
-      const done = () => {
-        this.talking = false;
-        textEl.textContent = line.text;
-        setNext(true);
-        if (this.speaking) this.portrait.setFrame('0');
-      };
-      const typer = this.time.addEvent({
-        // The narrator reads a little slower than people talk.
-        delay: who ? 26 : 34, repeat: line.text.length - 1,
-        callback: () => {
-          shown++;
-          if (who) textEl.textContent = line.text.slice(0, shown);
-          else {
-            // Centred text: lay out the whole line, then reveal it, so words never slide sideways.
-            const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-            textEl.innerHTML = `${esc(line.text.slice(0, shown))}<span class="ghost">${esc(line.text.slice(shown))}</span>`;
-          }
-          if (who) voice(who, line.text[shown - 1], shown);
-          if (shown >= line.text.length) done();
-        },
-      });
-      const finish = () => { this.advance = undefined; resolve(); };
+      let typer: Phaser.Time.TimerEvent;
+      let done: () => void;
+      if (who) {
+        // Lay out the whole line, then reveal it, so words never jump to the next line mid-word.
+        let shown = 0;
+        const draw = () => { textEl.innerHTML = `${esc(line.text.slice(0, shown))}<span class="ghost">${esc(line.text.slice(shown))}</span>`; };
+        draw();
+        done = () => { this.talking = false; shown = line.text.length; draw(); setNext(true); if (this.speaking) this.setFace(0); };
+        typer = this.time.addEvent({
+          delay: 24, repeat: line.text.length - 1,
+          callback: () => { shown++; draw(); voice(who, line.text[shown - 1], shown); if (shown >= line.text.length) done(); },
+        });
+      } else {
+        const words = line.text.split(' ');
+        textEl.innerHTML = words.map((w) => `<span class="w">${esc(w)}</span>`).join(' ');
+        const spans = [...textEl.querySelectorAll<HTMLElement>('.w')];
+        let i = 0;
+        done = () => { this.talking = false; spans.forEach((s) => s.classList.add('in')); setNext(true); };
+        // Each word waits about as long as it takes to read the one before.
+        const next = () => {
+          if (!this.talking) return;
+          spans[i]?.classList.add('in');
+          i++;
+          if (i >= spans.length) { done(); return; }
+          typer = this.time.delayedCall(70 + words[i - 1].length * 26, next);
+        };
+        typer = this.time.delayedCall(120, next);
+      }
+      const finish = () => { this.advance = undefined; if (who) sfx('ui-next'); resolve(); };
       this.advance = () => {
         if (this.talking) { typer.remove(); done(); } else finish();
       };
@@ -756,7 +776,8 @@ export abstract class StoryBase extends Phaser.Scene {
 
   /**
    * Asks the player to pick a reply. The question stays in the box; the
-   * answers appear in a rounded list above it. Resolves with the index.
+   * answers stack above it, numbered. Arrows or the mouse move, E or a click
+   * confirms, and a number key picks directly. Resolves with the index.
    */
   protected choose(question: Line, answers: string[], opts: { pan?: boolean } = {}): Promise<number> {
     return new Promise((resolve) => {
@@ -764,30 +785,47 @@ export abstract class StoryBase extends Phaser.Scene {
       // Show the whole question at once so the answers make sense.
       this.advance?.();
       this.advance = undefined;
-      this.nextArrow.setVisible(false);
-      const list = mount(el('div', 'choices interactive'), true);
+      this.talk?.next.classList.remove('on');
+      this.cine?.next.classList.remove('on');
+      const list = el('div', 'choices interactive');
+      list.innerHTML = `<div class="choices-head">${question.who ? 'Your answer' : 'Choose'}</div>`;
       let sel = 0;
+      let closed = false;
       const rows = answers.map((text, i) => {
-        const b = el('button', 'choice', `<span class="mark"></span><span>${text}</span>`);
+        const b = el('button', 'choice', `<span class="num">${i + 1}</span><span class="txt">${text}</span><span class="go"></span>`);
+        b.style.animationDelay = `${80 + i * 70}ms`;
         b.addEventListener('pointerenter', () => pick(i));
         b.addEventListener('pointerdown', (e) => e.stopPropagation());
-        b.addEventListener('click', () => { pick(i); confirm(); });
+        b.addEventListener('click', () => { pick(i, true); confirm(); });
         list.appendChild(b);
         return b;
       });
-      const pick = (i: number) => {
-        if (i !== sel) sfx('select');
-        sel = (i + rows.length) % rows.length;
+      list.appendChild(el('div', 'choices-foot', '<span class="key">↑</span><span class="key">↓</span> choose <span class="sep"></span><span class="key">E</span> confirm <span class="sep"></span><span class="key">1</span>–<span class="key">' + answers.length + '</span> pick'));
+      mount(list, false);
+      sfx('ui-open');
+      const pick = (i: number, quiet = false) => {
+        const n = (i + rows.length) % rows.length;
+        if (n !== sel && !quiet) sfx('ui-move');
+        sel = n;
         rows.forEach((r, j) => r.classList.toggle('on', j === sel));
       };
       const confirm = () => {
+        if (closed) return;
+        closed = true;
         this.modal = undefined;
-        unmount(list, 200);
-        sfx('select');
-        resolve(sel);
+        sfx('ui-ok');
+        rows[sel].classList.add('picked');
+        list.classList.add('done');
+        window.setTimeout(() => unmount(list, 260), 280);
+        this.time.delayedCall(300, () => resolve(sel));
       };
-      pick(0);
-      this.modal = (k) => { if (k === 'up') pick(sel - 1); else if (k === 'down') pick(sel + 1); else confirm(); };
+      pick(0, true);
+      this.modal = (k) => {
+        if (k === 'up') pick(sel - 1);
+        else if (k === 'down') pick(sel + 1);
+        else if (k === 'ok') confirm();
+        else if (k < rows.length) { pick(k); confirm(); }
+      };
     });
   }
 
@@ -815,13 +853,86 @@ export abstract class StoryBase extends Phaser.Scene {
   private buildHud(label: string): void {
     const hud = el('div', 'hud');
     hud.innerHTML = `<span class="pill"><span class="dot"></span>${label}</span>`;
+    const right = el('div', 'hud-right');
+    const journal = el('button', 'pill interactive journal-btn',
+      `<img src="${book.url('icon', book.bookIcon)}" alt=""><span>Journal</span><span class="pct"></span><span class="key">J</span><i class="badge"></i>`);
+    journal.addEventListener('pointerdown', (e) => e.stopPropagation());
+    journal.addEventListener('click', () => this.toggleJournal());
     const menuBtn = el('button', 'pill interactive', '<span class="key">Esc</span> Menu');
-    menuBtn.style.cursor = 'pointer';
-    menuBtn.style.font = 'inherit';
     menuBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
     menuBtn.addEventListener('click', () => this.toggleMenu());
-    hud.appendChild(menuBtn);
+    right.append(journal, menuBtn);
+    hud.appendChild(right);
     mount(hud);
+    this.journalBtn = journal;
+    this.refreshJournalBtn();
+  }
+
+  private refreshJournalBtn(): void {
+    const b = this.journalBtn;
+    if (b) b.querySelector('.pct')!.textContent = `${Math.round(storyShare() * 100)}%`;
+  }
+
+  /** Records a moment of the story in the journal; the HUD button glows when there is a new entry. */
+  protected markBeat(id: string): void {
+    if (!mark(id)) return;
+    this.refreshJournalBtn();
+    const b = this.journalBtn;
+    if (!b) return;
+    b.classList.remove('new');
+    void b.offsetWidth;
+    b.classList.add('new');
+  }
+
+  private toggleJournal(): void {
+    if (this.closeJournal) { this.closeJournal(); return; }
+    if (this.menuOpen) return;
+    this.menuOpen = true;
+    this.scene.pause();
+    this.journalBtn?.classList.remove('new');
+    sfx('book-open');
+    const now = currentChapter();
+    const ink = (t: string) => t.replace(/“|”/g, '"');
+    const chapters = CHAPTERS.map((c) => {
+      const st = chapterState(c);
+      const [n, total] = chapterShare(c);
+      const count = c.soon ? 'Soon' : `${n}/${total}`;
+      return `<li class="${st}"><span class="mk"></span><span class="lbl">${c.label}</span><span class="ttl">${c.title}</span><span class="cnt">${count}</span></li>`;
+    }).join('');
+    const entries = now.beats.filter((b) => done(b.id)).map((b) => `<li>${ink(b.line)}</li>`).join('')
+      || `<li class="empty">${now.blurb}</li>`;
+    const pct = Math.round(storyShare() * 100);
+    const scrim = mount(el('div', 'scrim journal-scrim'));
+    const root = mount(el('div', 'journal interactive'));
+    root.innerHTML = `
+      <div class="jr-book">
+        <div class="jr-page left" style="background-image:url(${book.url('page-l', () => book.page('left', 3))})">
+          <div class="jr-head">The Story So Far</div>
+          <img class="jr-rule" src="${book.url('rule', book.rule)}" alt="">
+          <div class="jr-progress"><div class="bar"><i style="width:${pct}%"></i></div><span>${pct}%</span></div>
+          <ol class="jr-chapters">${chapters}</ol>
+        </div>
+        <div class="jr-page right" style="background-image:url(${book.url('page-r', () => book.page('right', 4))})">
+          <div class="jr-eyebrow">${now.label}</div>
+          <div class="jr-title">${now.title}</div>
+          ${this.objective ? `<div class="jr-now"><span class="flag"></span>${this.objective}</div>` : ''}
+          <ul class="jr-entries">${entries}</ul>
+          <img class="jr-emblem" src="${book.url(`emblem-${now.emblem}`, () => book.emblem(now.emblem))}" alt="">
+        </div>
+      </div>
+      <div class="jr-foot"><span class="key">J</span> close</div>`;
+    const close = () => {
+      if (this.closeJournal !== close) return;
+      this.closeJournal = undefined;
+      sfx('book-close');
+      unmount(root, 250);
+      unmount(scrim, 250);
+      this.menuOpen = false;
+      if (this.scene.isPaused()) this.scene.resume();
+    };
+    scrim.addEventListener('click', close);
+    root.addEventListener('click', close);
+    this.closeJournal = close;
   }
 
   private toggleMenu(): void {
@@ -840,7 +951,7 @@ export abstract class StoryBase extends Phaser.Scene {
         ],
         [
           { label: 'Resume', icon: ICON.play, tint: '#2f3338', onSelect: () => this.closeMenu?.() },
-          { label: 'Restart prologue', icon: ICON.book, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); music(0, 1, 1); this.scene.start('Field', { map: 'morning' }); } },
+          { label: 'Restart prologue', icon: ICON.book, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); music(0, 1, 1); resetFrom('prologue'); this.scene.start('Field', { map: 'morning' }); } },
           { label: 'Back to title', icon: ICON.back, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); this.scene.start('Title', { quick: true }); } },
         ],
       ],
@@ -865,11 +976,54 @@ export abstract class StoryBase extends Phaser.Scene {
     await this.wait(700);
   }
 
-  protected async chapter(eyebrow: string, title: string, ms = 3200): Promise<void> {
-    const c = mount(el('div', 'chapter', `<div class="eyebrow">${eyebrow}</div><h1>${title}</h1><div class="rule"></div>`));
-    await this.wait(ms);
-    unmount(c, 600);
+  /**
+   * The chapter page: the story book is brought out, its cover opens, a page
+   * turns, and the chapter's name is set in gold.
+   */
+  protected async chapter(id: string, hold = 2600): Promise<void> {
+    const c = chapterById(id);
+    startChapter(id);
+    this.refreshJournalBtn();
+    const root = mount(el('div', 'bookscreen'));
+    const motes = Array.from({ length: 14 }, (_, i) =>
+      `<i style="left:${(i * 37) % 100}%;animation-delay:${-(i * 1.3) % 9}s;animation-duration:${8 + (i % 5)}s"></i>`).join('');
+    root.innerHTML = `
+      <div class="bk-motes">${motes}</div>
+      <div class="bk">
+        <div class="bk-half bk-base right" style="background-image:url(${book.url('page-r', () => book.page('right', 4))})">
+          <div class="bk-text">
+            <div class="bk-label">${c.label}</div>
+            <img class="bk-rule" src="${book.url('rule', book.rule)}" alt="">
+            <div class="bk-title">${c.title}</div>
+            <div class="bk-blurb">${c.blurb}</div>
+          </div>
+        </div>
+        <div class="bk-half bk-leaf">
+          <div class="face front" style="background-image:url(${book.url('page-r2', () => book.page('right', 7))})"></div>
+          <div class="face back" style="background-image:url(${book.url('page-l', () => book.page('left', 3))})">
+            <img class="bk-emblem" src="${book.url(`emblem-${c.emblem}`, () => book.emblem(c.emblem))}" alt="">
+          </div>
+        </div>
+        <div class="bk-half bk-cover">
+          <div class="face front" style="background-image:url(${book.url('cover', book.cover)})"></div>
+          <div class="face back" style="background-image:url(${book.url('endpaper', book.endpaper)})"></div>
+        </div>
+      </div>`;
+    const bk = root.querySelector<HTMLElement>('.bk')!;
     await this.wait(700);
+    sfx('book-open');
+    bk.classList.add('open');
+    await this.wait(1150);
+    sfx('page-turn');
+    bk.classList.add('turn');
+    await this.wait(900);
+    bk.classList.add('lit');
+    sfx('gold');
+    await this.wait(1100 + hold);
+    root.classList.add('out');
+    await this.wait(900);
+    root.remove();
+    await this.wait(200);
   }
 
   protected fadeOut(ms = 900): Promise<void> {

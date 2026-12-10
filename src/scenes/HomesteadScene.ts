@@ -111,6 +111,7 @@ export class HomesteadScene extends StoryBase {
   // ================================================================ story
 
   private async begin(): Promise<void> {
+    this.markBeat('hollow');
     const cam = this.cameras.main;
     const [wx, wy] = HOLLOW.marks.wake;
     const jonas = this.addActor('Jonas', wx, wy, 'down');
@@ -215,6 +216,7 @@ export class HomesteadScene extends StoryBase {
       [() => false, () => this.setObjective('That will do for today. Go to bed', HOLLOW.marks.bed)],
     ];
     while (s.tut < steps.length - 1 && steps[s.tut][0]()) s.tut++;
+    (['tilled', 'planted', 'watered', 'wood', 'stone'] as const).forEach((b, i) => { if (s.tut > i) this.markBeat(b); });
     if (s.tut < steps.length) { steps[s.tut][1](); return; }
     // After the first night: the day's own work.
     const dry = plots.filter((p) => p.crop && !p.wet && this.stage(p) < 3).length;
@@ -484,6 +486,7 @@ export class HomesteadScene extends StoryBase {
   }
 
   private harvest(key: string, p: Plot): void {
+    this.markBeat('harvest');
     const id = p.crop!.id;
     p.crop = undefined;
     sfx('harvest');
@@ -615,6 +618,7 @@ export class HomesteadScene extends StoryBase {
   /** Night passes: watered crops grow, the soil dries, the woods and rocks come back, the game is saved. */
   private async sleep(passedOut: boolean): Promise<void> {
     if (this.sleeping) return;
+    this.markBeat('night');
     this.sleeping = true;
     const wasControl = this.control;
     this.control = false;

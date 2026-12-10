@@ -12,7 +12,8 @@ import type { Speaker } from '../story/StoryBase';
 export type Ambient = 'none' | 'mine' | 'tunnel' | 'wind' | 'ruin' | 'hearth' | 'meadow' | 'night';
 export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'page' | 'pickup' | 'pot'
   | 'letter-open' | 'letter-close' | 'objective'
-  | 'chop' | 'fell' | 'dig' | 'water' | 'break' | 'harvest' | 'swing' | 'bump';
+  | 'chop' | 'fell' | 'dig' | 'water' | 'break' | 'harvest' | 'swing' | 'bump'
+  | 'ui-move' | 'ui-ok' | 'ui-open' | 'ui-next' | 'book-open' | 'book-close' | 'page-turn' | 'gold';
 export type Surface = 'dirt' | 'wood' | 'stone';
 export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath';
 
@@ -180,6 +181,55 @@ export function sfx(name: Sfx): void {
     case 'harvest': play(pick(['dig-1', 'dig-2'] as const), { vol: 0.4, rate: 1.3 }); play('pickup', { vol: 0.6, delay: 0.08 }); break;
     case 'swing': play('paper-2', { vol: 0.14, rate: 1.9 }); break;
     case 'bump': play('thud', { vol: 0.35, rate: 1.4 }); break;
+    case 'ui-move': tick(); break;
+    case 'ui-ok': pluck([[587.3, 0], [880, 0.07]], 0.09); play('paper-1', { vol: 0.12, rate: 1.5 }); break;
+    case 'ui-open': pluck([[440, 0], [554.4, 0.05], [659.3, 0.1]], 0.035, 0.5); break;
+    case 'ui-next': pluck([[784, 0]], 0.025, 0.18); break;
+    case 'book-open': play('thud', { vol: 0.28, rate: 1.7 }); play('page', { vol: 0.55, rate: 0.85, delay: 0.12 }); break;
+    case 'book-close': play('thud', { vol: 0.35, rate: 1.5 }); play('paper-handle', { vol: 0.2 }); break;
+    case 'page-turn': play('page', { vol: 0.7, rate: vary(0.06) }); break;
+    case 'gold': pluck([[1318.5, 0], [1568, 0.09], [1975.5, 0.18], [2637, 0.3]], 0.03, 1.4); break;
+  }
+}
+
+/** A soft wooden tick for moving through a list: a short click of filtered noise and a high blip. */
+function tick(): void {
+  const a = audio();
+  if (!a || !master) return;
+  const t = a.currentTime;
+  const len = Math.floor(a.sampleRate * 0.03);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  const n = a.createBufferSource();
+  n.buffer = buf;
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 2400 * vary(0.05); bp.Q.value = 3;
+  const g = a.createGain();
+  g.gain.value = 0.5;
+  n.connect(bp).connect(g).connect(master);
+  n.start(t);
+  pluck([[1244.5 * vary(0.01), 0]], 0.03, 0.08);
+}
+
+/** Soft plucked notes [frequency, delay]: warm triangle tones that ring out and fade. */
+function pluck(notes: [number, number][], vol: number, ring = 0.35): void {
+  const a = audio();
+  if (!a || !master) return;
+  const t = a.currentTime;
+  for (const [f, d] of notes) {
+    const o = a.createOscillator();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    const lp = a.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = f * 3;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, t + d);
+    g.gain.linearRampToValueAtTime(vol, t + d + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + d + ring);
+    o.connect(lp).connect(g).connect(master);
+    o.start(t + d);
+    o.stop(t + d + ring + 0.05);
   }
 }
 

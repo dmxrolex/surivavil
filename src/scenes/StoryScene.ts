@@ -120,8 +120,9 @@ export class StoryScene extends StoryBase {
   // ---------- The script ----------
 
   private async run(): Promise<void> {
+    this.markBeat('mine');
     await this.wait(900);
-    await this.caption('<span style="font-size:1.5em;font-weight:600;color:#efe6d2">Millbrook mine. Nine hours later.</span>', 2600);
+    await this.caption('<span class="big">Millbrook mine. Nine hours later.</span>', 2600);
 
     await this.lines([
       { who: 'Ob', text: 'Jonas. Come here. This rock is humming.', react: 'hm' },
@@ -180,11 +181,12 @@ export class StoryScene extends StoryBase {
 
     await this.caption('Far away, Doctor Gorr’s great machine broke apart.', 3600);
     await this.caption('The ground shook from one end of the world to the other.', 3600);
-    await this.caption('<span style="font-size:1.5em;font-weight:600;color:#efe6d2">Three days later.</span>', 3000);
+    await this.caption('<span class="big">Three days later.</span>', 3000);
     this.scene.start('Field', { map: 'tunnel' });
   }
 
   private async quake(): Promise<void> {
+    this.markBeat('collapse');
     this.quaking = true;
     const jonas = this.actors.Jonas!;
     this.face(jonas, 'down');
