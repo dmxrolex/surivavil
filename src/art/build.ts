@@ -13,8 +13,7 @@ import * as hollow from './hollow';
 import { bakeMap } from './tiles';
 import { HOLLOW, MAPS } from '../story/maps';
 import { bakeHollow } from './hollowmap';
-import * as gp from './gorrpaint';
-import { registerPainted } from './paint';
+import * as gorr from './gorr';
 
 /** Assets the loading screen itself needs. */
 export function buildLoadingAssets(scene: Phaser.Scene): void {
@@ -89,16 +88,18 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     });
   }],
   ['Lighting the doctor’s lamp', (scene) => {
-    registerPainted(scene, 'vista', [gp.vista(0), gp.vista(1), gp.vista(2)]);
-    registerPainted(scene, 'lab', [gp.labRoom()]);
-    registerPainted(scene, 'g-bench', [gp.bench(0), gp.bench(1)]);
-    registerPainted(scene, 'g-engine', [gp.engineModel(0), gp.engineModel(1)]);
-    registerPainted(scene, 'g-tray', [gp.stoneTray(0), gp.stoneTray(1)]);
-    registerPainted(scene, 'g-stove', [gp.stove(0), gp.stove(1)]);
-    registerPainted(scene, 'g-cot', [gp.cot()]);
-    registerPainted(scene, 'g-desk', [gp.drawTable()]);
-    registerPainted(scene, 'g-cabinet', [gp.cabinet()]);
-    registerPainted(scene, 'g-box', [gp.haleBox(0), gp.haleBox(1)]);
+    registerFrames(scene, 'vista', [gorr.vista(0), gorr.vista(1), gorr.vista(2)]);
+    const lab = gorr.labRoom();
+    registerFrames(scene, 'lab', [lab.canvas]);
+    scene.registry.set('lab', lab);
+    registerFrames(scene, 'g-bench', [gorr.bench(0), gorr.bench(1)]);
+    registerFrames(scene, 'g-engine', [gorr.engineModel(0), gorr.engineModel(1)]);
+    registerFrames(scene, 'g-tray', [gorr.stoneTray(0), gorr.stoneTray(1)]);
+    registerFrames(scene, 'g-stove', [gorr.stove(0), gorr.stove(1)]);
+    registerFrames(scene, 'g-cot', [gorr.cot()]);
+    registerFrames(scene, 'g-desk', [gorr.drawTable()]);
+    registerFrames(scene, 'g-cabinet', [gorr.cabinet()]);
+    registerFrames(scene, 'g-box', [gorr.haleBox(0), gorr.haleBox(1)]);
     const loop = (key: string, ms: number) => {
       if (scene.anims.exists(key)) scene.anims.remove(key);
       scene.anims.create({ key, repeat: -1, frames: [{ key, frame: '0', duration: ms }, { key, frame: '1', duration: ms * 0.7 }] });

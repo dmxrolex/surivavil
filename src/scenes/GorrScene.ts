@@ -1,10 +1,8 @@
 import Phaser from 'phaser';
 import { StoryBase, ZOOM, type Actor } from '../story/StoryBase';
 import { ambient, react, sfx, type Surface } from '../audio/sound';
-import { PAINT_SCALE } from '../art/paint';
-import { LAB_H, LAB_W, LAB_WALL, VISTA_H, VISTA_W } from '../art/gorrpaint';
-
-const K = 1 / PAINT_SCALE;
+import { LAB_H, LAB_W, LAB_WALL, VISTA_H, VISTA_W } from '../art/gorr';
+import type { BakedMap } from '../art/tiles';
 
 /** Where things stand in the workshop (feet / base points). */
 const AT = {
@@ -41,9 +39,10 @@ export class GorrScene extends StoryBase {
 
   protected minimapKey(): string | null { return this.lab ? 'lab' : null; }
 
+  /** The same light bands baked into the room, so people dim as they leave the lamp. */
   protected lightAt(x: number, y: number): number {
-    const near = (cx: number, cy: number, r: number) => (x - cx) ** 2 + (y - cy) ** 2 < r * r;
-    return near(96, 96, 100) || near(322, 150, 56) ? 0 : 1;
+    const lab = this.registry.get('lab') as BakedMap | undefined;
+    return lab ? Math.min(2, lab.shade(Math.round(x), Math.round(y))) : 0;
   }
 
   // ================================================================ Titan
@@ -53,7 +52,7 @@ export class GorrScene extends StoryBase {
     cam.setZoom(1.82).setBounds(0, 0, VISTA_W, VISTA_H).centerOn(VISTA_W / 2, VISTA_H / 2);
     // A slow push in over the whole sequence, so the land is never quite still.
     cam.zoomTo(2.05, 40000, 'Sine.easeInOut');
-    this.vistas = [0, 1, 2].map((i) => this.w(this.add.image(0, 0, 'vista', String(i)).setOrigin(0).setScale(0.5).setDepth(-2000 + i).setAlpha(i ? 0 : 1)));
+    this.vistas = [0, 1, 2].map((i) => this.w(this.add.image(0, 0, 'vista', String(i)).setOrigin(0).setScale(VISTA_W / this.textures.get('vista').get('0').width).setDepth(-2000 + i).setAlpha(i ? 0 : 1)));
     ambient('wind');
     cam.fadeIn(2200, 0, 0, 0);
     await this.wait(1600);
@@ -93,9 +92,10 @@ export class GorrScene extends StoryBase {
   private buildLab(): { gorr: Actor; yara: Actor } {
     const cam = this.cameras.main;
     cam.setZoom(ZOOM).setBounds(0, 0, LAB_W, LAB_H);
-    this.lab = this.w(this.add.image(0, 0, 'lab').setOrigin(0).setScale(K).setDepth(-1000));
+    this.lab = this.w(this.add.image(0, 0, 'lab').setOrigin(0).setDepth(-1000));
     const put = (key: string, [x, y]: [number, number], block?: [number, number], anim?: string) => {
-      const img = this.w(this.add.sprite(x, y, key, '0').setOrigin(0.5, 1).setScale(K).setDepth(y));
+      const img = this.w(this.add.sprite(x, y, key, '0').setOrigin(0.5, 1).setDepth(y));
+      img.setTint([0xffffff, 0xb4aca2, 0x7a736c, 0x4a4642][this.lightAt(x, y - img.height / 2)]);
       if (anim) img.play(anim);
       if (block) this.block(x, y, block[0], block[1]);
       return img;
@@ -316,7 +316,7 @@ export class GorrScene extends StoryBase {
     // The box goes on the bench, and opens.
     await this.walkTo(edwin, [AT.box[0] + 6, AT.box[1] + 26]);
     this.face(edwin, 'up');
-    this.haleBox = this.w(this.add.image(AT.box[0], AT.box[1], 'g-box', '0').setOrigin(0.5, 1).setScale(K).setDepth(AT.bench[1] + 1));
+    this.haleBox = this.w(this.add.image(AT.box[0], AT.box[1], 'g-box', '0').setOrigin(0.5, 1).setDepth(AT.bench[1] + 1));
     sfx('pickup');
     await this.wait(600);
     this.haleBox.setFrame('1');
