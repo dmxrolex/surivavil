@@ -13,6 +13,8 @@ import * as hollow from './hollow';
 import { bakeMap } from './tiles';
 import { HOLLOW, MAPS } from '../story/maps';
 import { bakeHollow } from './hollowmap';
+import * as hp from './hollowpaint';
+import { groundShadow, registerPainted } from './paint';
 
 /** Assets the loading screen itself needs. */
 export function buildLoadingAssets(scene: Phaser.Scene): void {
@@ -141,20 +143,31 @@ export const BUILD_STEPS: [string, (scene: Phaser.Scene) => void][] = [
     registerFrames(scene, 'blue-stone', [ruins.blueStone()]);
   }],
   ['Planting Green Hollow', (scene) => {
-    registerFrames(scene, 'oak', [hollow.tree(0), hollow.tree(1), hollow.tree(2)]);
-    registerFrames(scene, 'stump', [hollow.stump()]);
-    registerFrames(scene, 'young-tree', [hollow.sapling()]);
-    registerFrames(scene, 'boulder', [hollow.rock(0), hollow.rock(1)]);
-    registerFrames(scene, 'soil', [hollow.soil(0), hollow.soil(1)]);
+    // Painted, not pixel: see art/paint.ts. Only the hotbar icons stay pixel.
+    registerPainted(scene, 'oak', [hp.tree(0), hp.tree(1), hp.tree(2)]);
+    registerPainted(scene, 'stump', [hp.stump()]);
+    registerPainted(scene, 'young-tree', [hp.sapling()]);
+    registerPainted(scene, 'boulder', [hp.rock(0), hp.rock(1)]);
+    registerPainted(scene, 'bush', [hp.bush(0), hp.bush(1)]);
+    registerPainted(scene, 'soil', [hp.soil(0), hp.soil(1)]);
     for (const id of ['turnip', 'potato'] as const)
-      registerFrames(scene, `crop-${id}`, [0, 1, 2, 3].map((st) => hollow.crop(id, st)));
+      registerPainted(scene, `crop-${id}`, [0, 1, 2, 3].map((st) => hp.crop(id, st)));
+    registerPainted(scene, 'cursor', [hp.cursor()]);
+    registerPainted(scene, 'soft-shadow', [groundShadow()]);
+    registerPainted(scene, 'h-well', [hp.well()]);
+    registerPainted(scene, 'h-hearth', [hp.hearth(0), hp.hearth(1)]);
+    registerAnim(scene, 'h-fire', 'h-hearth', [0, 1], 5);
+    registerPainted(scene, 'h-table', [hp.table()]);
+    registerPainted(scene, 'h-stool', [hp.stool()]);
+    registerPainted(scene, 'h-bed', [hp.bed()]);
+    registerPainted(scene, 'h-crate', [hp.crate()]);
+    registerPainted(scene, 'h-rug', [hp.rug()]);
     for (const [id, draw] of Object.entries(hollow.ICONS)) registerFrames(scene, `icon-${id}`, [draw()]);
-    registerFrames(scene, 'cursor', [hollow.cursor()]);
-    registerFrames(scene, 'bush', [hollow.bush(0), hollow.bush(1)]);
     const cab = HOLLOW.cabin;
-    registerFrames(scene, 'house', [hollow.house((cab.door - cab.c) * 16 + 4)]);
+    registerPainted(scene, 'house', [hp.house((cab.door - cab.c) * 16 + 4)]);
+    // Collision comes from the tile grid; the picture is painted.
     const baked = bakeHollow(HOLLOW.rows, HOLLOW.seed);
-    registerFrames(scene, 'map-hollow', [baked.canvas]);
+    registerPainted(scene, 'map-hollow', [hp.paintHollowGround(HOLLOW.rows, HOLLOW.seed)]);
     scene.registry.set('map-hollow', baked);
   }],
   ['Walking the old roads', (scene) => {

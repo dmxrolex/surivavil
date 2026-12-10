@@ -93,6 +93,7 @@ export function registerFrames(scene: Phaser.Scene, key: string, frames: PixelCa
   frames.forEach((f, i) => strip.blit(f, i * w, 0));
   const tex = scene.textures.addCanvas(key, strip.toCanvas());
   if (!tex) return;
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
   frames.forEach((_, i) => tex.add(String(i), 0, i * w, 0, w, h));
 }
 

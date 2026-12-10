@@ -16,9 +16,12 @@ import { HomesteadScene } from './scenes/HomesteadScene';
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: 640,
-  height: 360,
-  pixelArt: true,
+  // Drawn at 1280x720: the world is painted smooth, characters stay crisp pixel sprites
+  // (pixel textures use nearest filtering, see art/pixel.ts). Scenes lay out in 640x360 units.
+  width: 1280,
+  height: 720,
+  antialias: true,
+  roundPixels: true,
   backgroundColor: '#16181c',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, TitleScene, StoryScene, FieldScene, HomesteadScene],

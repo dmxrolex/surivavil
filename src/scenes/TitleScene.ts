@@ -34,7 +34,7 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     clearUI();
-    this.cameras.main.fadeIn(900, 22, 24, 28);
+    this.cameras.main.setZoom(2).centerOn(320, 180).fadeIn(900, 22, 24, 28);
     this.add.image(0, 0, 'stars').setOrigin(0);
     this.addTwinkles();
 

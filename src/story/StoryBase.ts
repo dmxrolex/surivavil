@@ -40,7 +40,7 @@ export type Goal = [number, number] | (() => [number, number] | undefined);
 export interface Zone { rect: Phaser.Geom.Rectangle; enter: () => Promise<void> | void; once?: boolean }
 
 /** World zoom: the camera sits close to the characters, like a classic RPG. */
-export const ZOOM = 2;
+export const ZOOM = 4;
 const BOX = { x: 150, y: 252, w: 484, h: 104 };
 const PORTRAIT_POS = { x: 2, y: 360 };
 const PLATE = { x: 16, y: 330, w: 108, h: 24 };
@@ -135,7 +135,7 @@ export abstract class StoryBase extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setZoom(ZOOM).setBounds(0, 0, w, h);
     cam.ignore(this.ui);
-    const uiCam = this.cameras.add(0, 0, 640, 360);
+    const uiCam = this.cameras.add(0, 0, 1280, 720).setZoom(2).centerOn(320, 180);
     uiCam.ignore(this.world);
 
     this.buildDialogue();
@@ -479,8 +479,10 @@ export abstract class StoryBase extends Phaser.Scene {
     const key = this.minimapKey();
     if (key && this.textures.exists(key)) {
       const src = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
-      const scale = Math.min(132 / src.width, 92 / src.height);
-      const w = Math.round(src.width * scale), h = Math.round(src.height * scale);
+      // Scale from world units (a painted map's texture can be larger than the world).
+      const bounds = this.cameras.main.getBounds();
+      const scale = Math.min(132 / bounds.width, 92 / bounds.height);
+      const w = Math.round(bounds.width * scale), h = Math.round(bounds.height * scale);
       const root = mount(el('div', 'minimap'), false);
       const canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;

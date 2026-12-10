@@ -47,6 +47,7 @@ export class Planet {
 
     if (scene.textures.exists(key)) scene.textures.remove(key);
     this.tex = scene.textures.createCanvas(key, this.size, this.size)!;
+    this.tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
     const ctx = this.tex.getContext();
     this.img = ctx.createImageData(this.size, this.size);
     this.buf = new Uint32Array(this.img.data.buffer);
