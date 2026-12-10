@@ -48,7 +48,7 @@ While you walk, the card at the top left says what to do next. A green pin marks
 
 ## Sound
 
-Footsteps, reactions, paper, the ladder, chopping, digging, watering and the ambient beds (wind, fire, a summer meadow, night crickets) are real recordings (CC0, from Freesound and Kenney's RPG Audio), cut and levelled by `tools/build_sfx.py` into `public/sfx`. Talking is a soft synthesized babble. The narrator is voiced with the open Kokoro-82M model (Apache-2.0, voice `bm_george`): `tools/build_vo.py <model_dir>` reads every narrator line in the scenes and writes `public/vo/<hash>.mp3`, skipping lines already voiced, so after changing or adding narration you re-run it once. The family theme is "Catmint" by Kistol (CC0, OpenGameArt). To rebuild the sounds you need Python 3 with numpy, and ffmpeg:
+Footsteps, reactions, paper, the ladder, chopping, digging, watering and the ambient beds (wind, fire, a summer meadow, night crickets) are real recordings (CC0, from Freesound and Kenney's RPG Audio), cut and levelled by `tools/build_sfx.py` into `public/sfx`. Talking is a soft synthesized babble. The family theme is "Catmint" by Kistol (CC0, OpenGameArt). To rebuild the sounds you need Python 3 with numpy, and ffmpeg:
 
 ```bash
 python3 tools/build_sfx.py

@@ -1,16 +1,14 @@
 import Phaser from 'phaser';
 import { clearUI, el, ICON, mount, sheet, unmount } from '../ui/ui';
 import { DIRS, WALK_FRAMES, type Dir } from '../art/cast';
-import { loadNarration, music, narratorVoice, playNarration, react, setNarratorVoice, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
+import { music, react, sfx, step, voice, type Reaction, type Surface } from '../audio/sound';
 import * as book from '../art/book';
 import { CHAPTERS, chapterById, chapterShare, chapterState, currentChapter, done, mark, resetFrom, startChapter, storyShare } from './progress';
 
 export type Speaker = 'Jonas' | 'Ob' | 'Lauren' | 'Martha' | 'Lily' | 'Sam' | 'Gorr' | 'Yara' | 'Edwin';
 /** One line of dialogue. No speaker means the narrator. `react` plays a wordless sound
  *  (a sigh, a laugh...) as the line starts: the speaker's, or Jonas's for narration. */
-/** How the narrator reads a line (used when voicing it, see tools/build_vo.py). */
-export type Mood = 'calm' | 'light' | 'wonder' | 'ominous' | 'grave' | 'tender';
-export interface Line { who?: Speaker; text: string; mood?: Mood; auto?: number; react?: Reaction }
+export interface Line { who?: Speaker; text: string; auto?: number; react?: Reaction }
 
 /** Someone in the world who can walk and turn. */
 export interface Actor {
@@ -717,23 +715,10 @@ export abstract class StoryBase extends Phaser.Scene {
 
   /**
    * Shows one line. People's lines type out in the box beside their portrait;
-   * the narrator's lines type out between film bars, read aloud by the
-   * narrator's voice when there is a recording, while the camera drifts on
-   * its own. Resolves when the player moves on.
+   * the narrator's lines type out between film bars while the camera drifts
+   * on its own. Resolves when the player moves on.
    */
-  protected async say(line: Line, opts: { pan?: boolean } = {}): Promise<void> {
-    return this.show(line, opts, await this.recording(line));
-  }
-
-  /** The narrator's recording for a line, if it is ready within a moment; otherwise null (read in silence). */
-  private async recording(line: Line): Promise<AudioBuffer | null> {
-    if (line.who || !narratorVoice()) return null;
-    // Better a short beat of silence before the line than the line without its voice.
-    return Promise.race([loadNarration(line.text), this.wait(2500).then(() => null)]);
-  }
-
-  /** Shows a line straight away (say() without the wait for the recording). */
-  private show(line: Line, opts: { pan?: boolean }, rec: AudioBuffer | null): Promise<void> {
+  protected say(line: Line, opts: { pan?: boolean } = {}): Promise<void> {
     return new Promise((resolve) => {
       const who = line.who;
       if (line.react) react(who ?? 'Jonas', line.react);
@@ -759,9 +744,7 @@ export abstract class StoryBase extends Phaser.Scene {
       const draw = () => { textEl.innerHTML = `${esc(text.slice(0, shown))}<span class="ghost">${esc(text.slice(shown))}</span>`; };
       draw();
       done = () => { this.talking = false; shown = text.length; draw(); setNext(true); if (who && this.speaking) this.setFace(0); };
-      // With a recording, the text keeps pace with the voice instead of pausing on its own.
-      const stopVoice = rec ? playNarration(rec) : undefined;
-      const step = who ? 24 : rec ? Phaser.Math.Clamp((rec.duration * 1000 * 0.8) / text.length, 22, 70) : 32;
+      const step = who ? 24 : 32;
       const tick = () => {
         if (!this.talking) return;
         shown++;
@@ -769,23 +752,19 @@ export abstract class StoryBase extends Phaser.Scene {
         const ch = text[shown - 1];
         if (who) voice(who, ch, shown);
         if (shown >= text.length) { done(); return; }
-        const rest = who || rec ? 0 : ch === ',' || ch === ';' ? 140 : '.!?…—'.includes(ch) && text[shown] === ' ' ? 260 : 0;
+        const rest = who ? 0 : ch === ',' || ch === ';' ? 140 : '.!?…—'.includes(ch) && text[shown] === ' ' ? 260 : 0;
         typer = this.time.delayedCall(step + rest, tick);
       };
       typer = this.time.delayedCall(who ? step : 160, tick);
-      const finish = () => { this.advance = undefined; stopVoice?.(); if (who) sfx('ui-next'); resolve(); };
+      const finish = () => { this.advance = undefined; if (who) sfx('ui-next'); resolve(); };
       this.advance = () => {
         if (this.talking) { typer.remove(); done(); } else finish();
       };
-      // A line that moves on by itself still lets the narrator finish speaking.
-      const auto = line.auto && rec ? Math.max(line.auto, rec.duration * 1000 + 300) : line.auto;
-      if (auto) this.time.delayedCall(auto, () => { if (this.advance) finish(); });
+      if (line.auto) this.time.delayedCall(line.auto, () => { if (this.advance) finish(); });
     });
   }
 
   protected async lines(list: Line[], opts: { pan?: boolean } = {}): Promise<void> {
-    // Fetch the narrator's recordings for the whole passage up front.
-    if (narratorVoice()) for (const l of list) if (!l.who) void loadNarration(l.text);
     for (const l of list) await this.say(l, opts);
   }
 
@@ -794,10 +773,9 @@ export abstract class StoryBase extends Phaser.Scene {
    * answers stack above it, numbered. Arrows or the mouse move, E or a click
    * confirms, and a number key picks directly. Resolves with the index.
    */
-  protected async choose(question: Line, answers: string[], opts: { pan?: boolean } = {}): Promise<number> {
-    const rec = await this.recording(question);
+  protected choose(question: Line, answers: string[], opts: { pan?: boolean } = {}): Promise<number> {
     return new Promise((resolve) => {
-      void this.show(question, opts, rec);
+      void this.say(question, opts);
       // Show the whole question at once so the answers make sense.
       this.advance?.();
       this.advance = undefined;
@@ -967,10 +945,6 @@ export abstract class StoryBase extends Phaser.Scene {
         ],
         [
           { label: 'Resume', icon: ICON.play, tint: '#2f3338', onSelect: () => this.closeMenu?.() },
-          {
-            label: 'Narrator voice', note: narratorVoice() ? 'On · press to turn off' : 'Off · press to turn on', icon: ICON.book, tint: '#4a3f2a',
-            onSelect: () => { setNarratorVoice(!narratorVoice()); this.closeMenu?.(); this.time.delayedCall(260, () => this.toggleMenu()); },
-          },
           { label: 'Restart prologue', icon: ICON.book, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); music(0, 1, 1); resetFrom('prologue'); this.scene.start('Field', { map: 'morning' }); } },
           { label: 'Back to title', icon: ICON.back, tint: '#2f3338', onSelect: () => { this.closeMenu?.(); this.scene.start('Title', { quick: true }); } },
         ],

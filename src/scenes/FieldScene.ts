@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TILE, type BakedMap } from '../art/tiles';
 import { MAPS, type StoryMap } from '../story/maps';
 import { StoryBase, type Actor, type Speaker } from '../story/StoryBase';
-import { ambient, music, react, sfx, type Surface } from '../audio/sound';
+import { ambient, cry, music, react, sfx, type Surface } from '../audio/sound';
 import { el, mount } from '../ui/ui';
 import { HomesteadScene } from './HomesteadScene';
 
@@ -143,8 +143,8 @@ export class FieldScene extends StoryBase {
     await this.chapter('prologue');
     this.markBeat('morning');
     await this.lines([
-      { text: 'Millbrook. A mining village under a grey sky.', mood: 'calm' },
-      { text: 'Jonas had a shift at seven. As usual, he was late.', mood: 'light' },
+      { text: 'Millbrook. A mining village under a grey sky.' },
+      { text: 'Jonas had a shift at seven. As usual, he was late.' },
       { who: 'Martha', text: 'You’re late.' },
       { who: 'Jonas', text: 'I’m not late. I’m early for tomorrow.', react: 'laugh' },
       { who: 'Martha', text: 'Say goodbye to the children. Properly. Then come and get your lunch.' },
@@ -245,7 +245,7 @@ export class FieldScene extends StoryBase {
         const pick = await this.choose({ who: 'Martha', text: 'Well?' }, ['Kiss her.', 'Steal some bread.', 'I’ll be home.'], { pan: false });
         f.martha = ['kiss', 'bread', 'home'][pick];
         if (pick === 0) await this.lines([
-          { text: 'She smells of woodsmoke and flour.', mood: 'tender' },
+          { text: 'She smells of woodsmoke and flour.' },
           { who: 'Martha', text: 'Go on. You’re late.' },
         ], { pan: false });
         else if (pick === 1) await this.lines([
@@ -300,8 +300,8 @@ export class FieldScene extends StoryBase {
     await this.wait(1400);
 
     await this.lines([
-      { text: 'Three days in the dark.', mood: 'grave' },
-      { text: 'The water ran out yesterday. The last lamp would not last the night.', mood: 'grave' },
+      { text: 'Three days in the dark.' },
+      { text: 'The water ran out yesterday. The last lamp would not last the night.' },
     ]);
     await this.walkTo(lauren, [lauren.sprite.x, lauren.sprite.y + 6]);
     this.face(lauren, 'left');
@@ -324,7 +324,7 @@ export class FieldScene extends StoryBase {
       x: px, y: py, r: 22, verb: 'Pick up', label: 'your pick', once: true, marker: true, auto: true,
       use: async () => {
         await this.lines([
-          { text: 'His pick. The handle broke on the first night.', mood: 'calm' },
+          { text: 'His pick. The handle broke on the first night.' },
           { who: 'Jonas', text: 'Still good for something.' },
         ], { pan: false });
         this.take('pick-broken');
@@ -337,8 +337,8 @@ export class FieldScene extends StoryBase {
       x: tx, y: ty, r: 22, verb: 'Pick up', label: 'your lunch tin', once: true, marker: true, auto: true,
       use: async () => {
         await this.lines([
-          { text: 'His lunch tin. Empty since the second day.', mood: 'grave' },
-          { text: 'There is a folded paper inside the lid. He never saw her put it there.', mood: 'tender' },
+          { text: 'His lunch tin. Empty since the second day.' },
+          { text: 'There is a folded paper inside the lid. He never saw her put it there.' },
         ], { pan: false });
         await this.note(
           'Don’t let Ob eat all the bread.<br><br>Sam drew you a sun. He says it’s for down there, where you can’t see the real one.<br><br>Be home before the lamps are lit.',
@@ -354,7 +354,7 @@ export class FieldScene extends StoryBase {
     this.addSpot({
       x: cx, y: cy, r: 30, verb: 'Look at', label: 'the rockfall', once: true,
       use: () => this.lines([
-        { text: 'Behind this rock: the carts, the benches, the way they came in.', mood: 'grave', react: 'sigh' },
+        { text: 'Behind this rock: the carts, the benches, the way they came in.', react: 'sigh' },
         { who: 'Jonas', text: 'We were never going to dig through that.' },
       ], { pan: false }),
     });
@@ -375,7 +375,7 @@ export class FieldScene extends StoryBase {
           { who: 'Jonas', text: 'Then we face it together.' },
           { who: 'Ob', text: 'Together.', react: 'hm' },
         ], { pan: false });
-        else { react('Ob', 'sigh'); await this.say({ text: 'Jonas doesn’t answer. Ob doesn’t ask again.', mood: 'grave' }, { pan: false }); }
+        else { react('Ob', 'sigh'); await this.say({ text: 'Jonas doesn’t answer. Ob doesn’t ask again.' }, { pan: false }); }
       },
     });
     this.addSpot({
@@ -442,8 +442,8 @@ export class FieldScene extends StoryBase {
     ambient('wind');
     await this.wait(2000);
     await this.lines([
-      { text: 'Daylight. Grey, and far too quiet.', mood: 'ominous' },
-      { text: 'Ash was falling like snow that would not melt.', mood: 'ominous' },
+      { text: 'Daylight. Grey, and far too quiet.' },
+      { text: 'Ash was falling like snow that would not melt.' },
       { who: 'Ob', text: 'Why is it so quiet?', react: 'breath' },
     ]);
     this.hideBox();
@@ -485,7 +485,7 @@ export class FieldScene extends StoryBase {
       const [x, y] = this.mark(mark);
       this.addSpot({ x, y, r: 28, verb, label, once: true, use: run });
     };
-    spot('well', 'Look at', 'the well', () => this.say({ text: 'The well rope burned through. The bucket is somewhere at the bottom.', mood: 'calm', react: 'hm' }, { pan: false }));
+    spot('well', 'Look at', 'the well', () => this.say({ text: 'The well rope burned through. The bucket is somewhere at the bottom.', react: 'hm' }, { pan: false }));
     spot('notice', 'Read', 'the notice', async () => {
       await this.note(
         '<b>Notice from the village council.</b><br><br>Doctor Gorr’s workers will be on the north ridge until the ninth. Keep children indoors.<br><br>If you hear humming from the ground, tell the council.',
@@ -496,7 +496,7 @@ export class FieldScene extends StoryBase {
     });
     this.addSpot({
       x: 560, y: 394, r: 30, verb: 'Look at', label: 'Pete’s bread cart', once: true,
-      use: () => this.say({ text: 'Pete’s bread cart. Sam was going to ride it to the square.', mood: 'tender', react: 'sigh' }, { pan: false }),
+      use: () => this.say({ text: 'Pete’s bread cart. Sam was going to ride it to the square.', react: 'sigh' }, { pan: false }),
     });
     const [dx, dy] = this.mark('door');
     this.zones.push({
@@ -524,7 +524,7 @@ export class FieldScene extends StoryBase {
     await this.lines([
       { who: 'Jonas', text: 'Martha?' },
       { who: 'Jonas', text: 'Lily? Sam?' },
-      { text: 'No one answered.', mood: 'grave' },
+      { text: 'No one answered.' },
     ]);
     this.hideBox();
 
@@ -553,7 +553,7 @@ export class FieldScene extends StoryBase {
       use: async () => {
         sfx('pot');
         await this.lines([
-          { text: 'The stew pot. There is only ash in it.', mood: 'grave' },
+          { text: 'The stew pot. There is only ash in it.' },
           { who: 'Jonas', text: 'I’m late, Martha.', react: 'breath' },
         ], { pan: false });
         found.add('pot'); check();
@@ -565,8 +565,8 @@ export class FieldScene extends StoryBase {
       use: async () => {
         const answer = { perfect: 'It’s perfect, Sam.', crooked: 'He’s running.', run: 'Faster than me.' }[String(f.sam)] ?? 'He’s running.';
         await this.lines([
-          { text: 'Sam’s wooden horse.', mood: 'tender' },
-          { text: 'The leg is still crooked.', mood: 'tender', react: 'sigh' },
+          { text: 'Sam’s wooden horse.' },
+          { text: 'The leg is still crooked.', react: 'sigh' },
           { who: 'Jonas', text: answer },
         ], { pan: false });
         this.take('horse');
@@ -578,7 +578,7 @@ export class FieldScene extends StoryBase {
     this.addSpot({
       x: rx, y: ry, r: 22, verb: 'Pick up', label: 'Lily’s ribbon', once: true, marker: true, auto: true,
       use: async () => {
-        await this.say({ text: 'Lily’s ribbon. The only green thing left.', mood: 'tender', react: 'breath' }, { pan: false });
+        await this.say({ text: 'Lily’s ribbon. The only green thing left.', react: 'breath' }, { pan: false });
         this.take('ribbon');
         f.ribbon = true;
         found.add('ribbon'); check();
@@ -587,7 +587,7 @@ export class FieldScene extends StoryBase {
     const [bx, by] = at('bed');
     this.addSpot({
       x: bx, y: by + 6, r: 26, verb: 'Look at', label: 'the children’s bed', once: true,
-      use: () => this.say({ text: 'The bed Sam and Lily shared. They fought over the blanket every night.', mood: 'tender' }, { pan: false }),
+      use: () => this.say({ text: 'The bed Sam and Lily shared. They fought over the blanket every night.' }, { pan: false }),
     });
 
     await this.roam('Jonas', 'Search the house (0/3)', next);
@@ -601,7 +601,7 @@ export class FieldScene extends StoryBase {
     react('Jonas', 'sigh');
     await this.wait(1400);
     if (f.stone) {
-      await this.say({ text: 'He takes the blue stone out of his pocket and sets it on the hearth.', mood: 'grave' }, { pan: false });
+      await this.say({ text: 'He takes the blue stone out of his pocket and sets it on the hearth.' }, { pan: false });
       const [kx, ky] = at('pot');
       this.w(this.add.image(kx + 10, ky + 16, 'blue-stone').setDepth(ky + 16));
       sfx('pickup');
@@ -623,29 +623,46 @@ export class FieldScene extends StoryBase {
     // Jonas stays on his knees; he does not turn around.
     await this.lines([
       { who: 'Ob', text: 'Jonas...', react: 'sigh' },
-      { who: 'Lauren', text: 'We checked every house on the row. There’s no one. There’s no one anywhere.' },
-      { who: 'Ob', text: 'Mum’s house is gone too.' },
+      { who: 'Lauren', text: 'We went door to door. Every house on the row.' },
+      { who: 'Lauren', text: 'There’s no one, Jonas. There’s no one anywhere.' },
     ]);
+    this.hideBox();
+    // He breaks, quietly, with his back to them.
+    await this.sob(jonas);
+    await this.say({ who: 'Ob', text: 'Mum’s house is gone too.' }, { pan: false });
+    this.hideBox();
+    await this.wait(900);
+    react('Jonas', 'sniff');
+    await this.wait(700);
     const pick = await this.choose(
-      { who: 'Ob', text: 'Come away. Please.' },
-      ['Help me look again.', 'Leave me alone.', 'Say nothing.'],
+      { who: 'Ob', text: 'It’ll be dark soon. Don’t stay here on your own.' },
+      ['Help me look. Just once more.', 'I need a minute. Please.', '…'],
+      { pan: false },
     );
     f.home = ['search', 'alone', 'silent'][pick];
     if (pick === 0) {
-      // He gets up and turns to them.
+      // He wipes his face, gets up and turns to them.
+      react('Jonas', 'sniff');
       this.faceToward(jonas, ob.sprite.x, ob.sprite.y);
-      await this.wait(400);
+      await this.wait(500);
       await this.lines([
-        { who: 'Jonas', text: 'Help me look again. They could be— they could be anywhere.' },
-        { who: 'Ob', text: 'All right. We look again.', react: 'sigh' },
+        { who: 'Jonas', text: 'The chapel. The mill. They could be anywhere.' },
+        { who: 'Ob', text: 'Then we look. All night, if it takes all night.', react: 'sigh' },
       ]);
-    } else if (pick === 1) await this.lines([
-      { who: 'Jonas', text: 'Go. Leave me.' },
-      { who: 'Lauren', text: 'We’ll be outside. We’re not going anywhere.', react: 'hm' },
-    ]);
-    else {
+    } else if (pick === 1) {
+      await this.lines([
+        { who: 'Jonas', text: 'I need a minute. Please.' },
+        { who: 'Lauren', text: 'We’ll be right outside the door.', react: 'hm' },
+      ], { pan: false });
+      this.hideBox();
+      void this.walkTo(lauren, [dx - 20, dy + 10]);
+      await this.walkTo(ob, [dx, dy + 10]);
+      await this.sob(jonas, 'cry-2');
+    } else {
       await this.walkTo(ob, [jonas.sprite.x + 18, jonas.sprite.y + 4]);
-      await this.say({ text: 'Jonas says nothing. Ob sits down beside him, and stays.', mood: 'tender', react: 'breath' });
+      await this.say({ text: 'Jonas says nothing. Ob sits down beside him, and stays.', react: 'breath' });
+      this.hideBox();
+      await this.sob(jonas, 'cry-2');
     }
     this.hideBox();
 
@@ -657,6 +674,23 @@ export class FieldScene extends StoryBase {
     await this.caption('<span class="big">One year later.</span>', 3200);
     await this.chapter('one');
     this.endCard();
+  }
+
+  /**
+   * Jonas cries: a recording of held-in sobbing, with his shoulders jerking
+   * on each sob. Resolves when the worst of it has passed.
+   */
+  private async sob(jonas: Actor, take: 'cry-1' | 'cry-2' = 'cry-1'): Promise<void> {
+    cry(take);
+    const y = jonas.sprite.y;
+    // Sob onsets in each take, in ms, so the shoulders move with the sound.
+    const beats = take === 'cry-1' ? [200, 2300, 2600, 4700, 6500] : [250, 2650, 3250, 4000];
+    for (const t of beats) {
+      this.time.delayedCall(t, () => {
+        this.tweens.add({ targets: jonas.sprite, y: y + 1, duration: 90, yoyo: true, repeat: 2, ease: 'Stepped', onComplete: () => { jonas.sprite.y = y; } });
+      });
+    }
+    await this.wait(take === 'cry-1' ? 5600 : 4300);
   }
 
   private endCard(): void {

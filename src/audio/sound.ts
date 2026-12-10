@@ -16,7 +16,7 @@ export type Sfx = 'rumble' | 'paper' | 'pick' | 'select' | 'climb' | 'thud' | 'p
   | 'ui-move' | 'ui-ok' | 'ui-open' | 'ui-next' | 'book-open' | 'book-close' | 'page-turn' | 'gold'
   | 'stone-set' | 'engine-wake' | 'set-down' | 'box-open';
 export type Surface = 'dirt' | 'wood' | 'stone';
-export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath' | 'cough';
+export type Reaction = 'hm' | 'sigh' | 'gasp' | 'laugh' | 'effort' | 'breath' | 'cough' | 'cry' | 'sniff';
 
 const FILES = [
   'step-dirt-1', 'step-dirt-2', 'step-dirt-3', 'step-dirt-4', 'step-wood-1', 'step-wood-2', 'step-wood-3', 'step-wood-4',
@@ -25,7 +25,7 @@ const FILES = [
   'effort-1', 'effort-2', 'paper-1', 'paper-2', 'page', 'pickup', 'pot', 'thud', 'click', 'letter-open', 'letter-close', 'paper-handle', 'amb-cave', 'amb-wind', 'amb-fire', 'theme',
   'chop', 'dig-1', 'dig-2', 'dig-3', 'water', 'amb-meadow', 'amb-night',
   'stone-tap', 'latch', 'bowl', 'gem', 'engine-wake', 'amb-engine', 'shimmer',
-  'cough-1', 'cough-2', 'cough-3', 'cough-4',
+  'cough-1', 'cough-2', 'cough-3', 'cough-4', 'cry-1', 'cry-2', 'sniff',
   'book-open', 'book-close', 'book-place', 'page-2', 'page-3', 'ui-wood', 'ui-confirm', 'ui-swish', 'ui-warm',
 ] as const;
 type File = (typeof FILES)[number];
@@ -82,7 +82,6 @@ export function loadSounds(): Promise<void> {
     wanted = 'none';
     if (w !== 'none') { current = null; ambient(w); }
     if (wantedMusic) { const m = wantedMusic; wantedMusic = null; music(m.vol, m.rate); }
-    void preloadNarration();
   });
   return loading;
 }
@@ -245,8 +244,16 @@ export function react(who: Speaker, kind: Reaction): void {
     case 'gasp': play('gasp', { vol: 0.8, rate }); break;
     case 'laugh': play('laugh', { vol: 0.6, rate }); break;
     case 'effort': play(pick(['effort-1', 'effort-2'] as const), { vol: 0.5, rate }); break;
+    // Quiet, held-in crying (a recording of a man); only ever for Jonas so far.
+    case 'cry': play(pick(['cry-1', 'cry-2'] as const), { vol: 0.5, rate: vary(0.02) }); break;
+    case 'sniff': play('sniff', { vol: 0.45, rate: vary(0.03) }); break;
     case 'cough': cough(who === 'Yara' || who === 'Lily' || who === 'Sam' ? 1 : 0.78); break;
   }
+}
+
+/** One take of Jonas's held-in crying. */
+export function cry(take: 'cry-1' | 'cry-2'): void {
+  play(take, { vol: 0.5 });
 }
 
 let lastCough: File = 'cough-4';
@@ -347,74 +354,4 @@ export function music(vol: number, rate = 1, fade = 2.5): void {
   src.connect(g).connect(master);
   src.start();
   song = { src, g };
-}
-
-// ---------------------------------------------------------------- narrator voice
-
-/**
- * The narrator's recorded lines live in public/vo, one file per line, named
- * by a hash of the line's text (built by tools/build_vo.py). A line with no
- * file is simply read in silence.
- */
-let narratorOn = localStorage.getItem('titan-narrator') !== 'off';
-const narration = new Map<string, Promise<AudioBuffer | null>>(); // by line id
-
-/** FNV-1a over UTF-16 code units; must match line_id() in tools/build_vo.py. */
-function voiceId(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16).padStart(8, '0');
-}
-
-export function narratorVoice(): boolean { return narratorOn; }
-
-export function setNarratorVoice(on: boolean): void {
-  narratorOn = on;
-  localStorage.setItem('titan-narrator', on ? 'on' : 'off');
-}
-
-function loadVoiceFile(id: string): Promise<AudioBuffer | null> {
-  let p = narration.get(id);
-  if (!p) {
-    const a = audio();
-    if (!a) return Promise.resolve(null);
-    p = fetch(`vo/${id}.mp3`)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
-      .then((d) => a.decodeAudioData(d))
-      .catch(() => { narration.delete(id); return null; }); // a failed fetch may be retried later
-    narration.set(id, p);
-  }
-  return p;
-}
-
-/** Fetches and decodes a narrator line ahead of time. Resolves null if there is none. */
-export function loadNarration(text: string): Promise<AudioBuffer | null> {
-  return loadVoiceFile(voiceId(text));
-}
-
-/** Loads every narrator recording in the background (about 2 MB), a few at a time. */
-async function preloadNarration(): Promise<void> {
-  try {
-    const ids = Object.keys(await (await fetch('vo/index.json')).json() as Record<string, string>);
-    for (let i = 0; i < ids.length; i += 4) await Promise.all(ids.slice(i, i + 4).map(loadVoiceFile));
-  } catch { /* no recordings: the narrator reads in silence */ }
-}
-
-/** Plays a loaded narrator line. Returns a stop that fades it out quickly. */
-export function playNarration(buf: AudioBuffer): () => void {
-  const a = audio();
-  if (!a || !master || !narratorOn) return () => {};
-  const src = a.createBufferSource();
-  src.buffer = buf;
-  const g = a.createGain();
-  g.gain.value = 1.1;
-  src.connect(g).connect(master);
-  src.start();
-  return () => {
-    const t = a.currentTime;
-    g.gain.cancelScheduledValues(t);
-    g.gain.setValueAtTime(g.gain.value, t);
-    g.gain.linearRampToValueAtTime(0, t + 0.15);
-    src.stop(t + 0.2);
-  };
 }

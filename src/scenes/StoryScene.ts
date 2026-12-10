@@ -148,7 +148,7 @@ export class StoryScene extends StoryBase {
         sfx('pickup');
         f.stone = true;
         await this.lines([
-          { text: 'A small stone, blue as Lily’s eyes.', mood: 'tender' },
+          { text: 'A small stone, blue as Lily’s eyes.' },
           { who: 'Jonas', text: 'There you are.' },
         ], { pan: false });
         this.setObjective('See what Ob found', goal);
@@ -167,7 +167,7 @@ export class StoryScene extends StoryBase {
     await this.lines([
       { who: 'Jonas', text: 'All right. What am I looking at?', react: 'sigh' },
       { who: 'Ob', text: 'Put your hand on it.' },
-      { text: 'The rock was warm. It hummed, low and steady, like a held note.', mood: 'wonder' },
+      { text: 'The rock was warm. It hummed, low and steady, like a held note.' },
       { who: 'Lauren', text: 'That’s not natural. Gorr’s men were up on the ridge all month. Testing something.', react: 'hm' },
       { who: 'Ob', text: 'Doctor Gorr? The one who says he can fix the sky?' },
       { who: 'Lauren', text: 'He says a lot of things.' },
